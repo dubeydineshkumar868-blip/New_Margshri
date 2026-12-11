@@ -198,6 +198,12 @@ const TRANSLATIONS = {
     notYet: "not yet",
     tabOpenSeats: "Open",
     popularRoutes: "Popular carpool routes",
+    shareRide: "Share",
+    sharedWithYou: "Shared with you",
+    sharedRideGone: "This shared ride is full or has already left. Here are other rides.",
+    shareRideSeats: "{n} seat(s) free",
+    shareRideCta: "Book a seat",
+    shareRideFooter: "Margshri: Ek raasta, sab saath",
     budgetPerSeat: "Budget per seat",
     budgetHint: "Optional. Helps owners decide; the owner sends the final price.",
     riderBudget: "Budget",
@@ -622,6 +628,12 @@ const TRANSLATIONS = {
     notYet: "अभी नहीं",
     tabOpenSeats: "सीट खाली",
     popularRoutes: "लोकप्रिय कारपूल रूट",
+    shareRide: "शेयर",
+    sharedWithYou: "आपके साथ शेयर की गई राइड",
+    sharedRideGone: "यह शेयर की गई राइड भर चुकी है या निकल चुकी है। ये रहीं दूसरी राइड्स।",
+    shareRideSeats: "{n} सीट खाली",
+    shareRideCta: "सीट बुक करें",
+    shareRideFooter: "Margshri: एक रास्ता, सब साथ",
     budgetPerSeat: "प्रति सीट बजट",
     budgetHint: "वैकल्पिक। मालिक को अंदाज़ा मिलता है; आख़िरी किराया मालिक भेजेगा।",
     riderBudget: "बजट",
@@ -1312,6 +1324,7 @@ class ErrorBoundary extends React.Component {
 
 function MargshriApp() {
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [vehiclesFromServer, setVehiclesFromServer] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const errorTimerRef = React.useRef(null);
@@ -1327,7 +1340,11 @@ function MargshriApp() {
   const screenToPath = { privacy: "/privacy", terms: "/terms", rider: "/ride", owner: "/drive", admin: "/admin" };
   const overlayOpenRef = React.useRef(false); // a popup/menu is open and owns one Back press
   const skipPopRef = React.useRef(false); // ignore the popstate we cause ourselves
-  const [screen, setScreen] = useState(() => pathToScreen[window.location.pathname] || "landing");
+  // A shared ride link looks like margshri.in/ride?v=<vehicle id>
+  const [sharedVehicleId, setSharedVehicleId] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("v") || null; } catch { return null; }
+  });
+  const [screen, setScreen] = useState(() => pathToScreen[window.location.pathname] || (sharedVehicleId ? "rider" : "landing"));
   const [showSidebar, setShowSidebar] = useState(false);
 
   // Keep the browser URL in sync so /privacy and /terms are real, directly-linkable,
@@ -1569,6 +1586,35 @@ function MargshriApp() {
     }
     setShareCopied(false);
     setShowShareModal(true);
+  };
+
+  // Share ONE ride (WhatsApp etc.). The link opens that ride on top of the list.
+  const rideShareLink = (v) => `${SHARE_URL}/ride?v=${v.id}${myReferralCode ? `&ref=${myReferralCode}` : ""}`;
+  const rideWhenText = (v) => {
+    if (!v.timestamp) return v.time || "";
+    const d = new Date(v.timestamp);
+    const locale = lang === "hi" ? "hi-IN" : "en-IN";
+    return `${d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}`;
+  };
+  const shareRide = async (v) => {
+    const link = rideShareLink(v);
+    const lines = [
+      `🚗 ${v.from} → ${v.to}`,
+      `📅 ${rideWhenText(v)}`,
+      `💺 ${t("shareRideSeats").replace("{n}", Math.max(0, Number(v.seats) || 0))} · ₹${v.price}${t("perSeatShort")}`,
+      `${t("shareRideCta")}: ${link}`,
+      `— ${t("shareRideFooter")}`,
+    ];
+    const text = lines.join("\n");
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
   const copyShareLink = async () => {
@@ -1942,6 +1988,7 @@ function MargshriApp() {
         // With the on-phone cache, the very first result can be an empty copy from the
         // phone. Keep the loader until real data arrives (or the cache already has rides).
         if (!snap.metadata.fromCache || !snap.empty) setDataLoaded(true);
+        if (!snap.metadata.fromCache) setVehiclesFromServer(true);
         // (Demo "seed" rides removed: they could appear as fake rides on a fresh phone.)
       },
       () => {
@@ -2999,6 +3046,30 @@ function MargshriApp() {
       }
       return (a.timestamp || 0) - (b.timestamp || 0);
     });
+  const sharedVehicle = sharedVehicleId ? vehicles.find((v) => v.id === sharedVehicleId) : null;
+  const sharedVehicleOpen = !!sharedVehicle && sharedVehicle.seats > 0 && (!sharedVehicle.timestamp || sharedVehicle.timestamp >= Date.now());
+  if (sharedVehicleOpen) {
+    const i = filteredVehicles.findIndex((v) => v.id === sharedVehicle.id);
+    if (i !== 0) {
+      if (i > 0) filteredVehicles.splice(i, 1);
+      filteredVehicles.unshift(sharedVehicle);
+    }
+  }
+
+  const sharedHandledRef = React.useRef(false);
+  useEffect(() => {
+    if (!sharedVehicleId || sharedHandledRef.current) return;
+    if (sharedVehicleOpen) {
+      sharedHandledRef.current = true;
+      if (sharedVehicle.mode && sharedVehicle.mode !== mode) setMode(sharedVehicle.mode);
+      if (sharedVehicle.type && sharedVehicle.type !== search.type) setSearch((s) => ({ ...s, type: sharedVehicle.type }));
+      setTimeout(() => document.getElementById("veh-" + sharedVehicle.id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 400);
+    } else if (vehiclesFromServer) {
+      sharedHandledRef.current = true;
+      showError(t("sharedRideGone"));
+      setSharedVehicleId(null);
+    }
+  }, [sharedVehicleId, sharedVehicleOpen, vehiclesFromServer]);
 
   const Logo = () => (
     <button onClick={() => setScreen("landing")} className="flex items-center gap-2">
@@ -4219,7 +4290,12 @@ function MargshriApp() {
               const already = requests.find((r) => r.vehicleId === v.id && r.riderName === name && !["cancelled", "rejected"].includes(r.status));
               return (
                 <React.Fragment key={v.id}>
-                <div style={{ borderColor: COLORS.line }} className="bg-white border rounded-2xl p-4 shadow-sm">
+                <div id={"veh-" + v.id} style={{ borderColor: v.id === sharedVehicleId ? COLORS.amber : COLORS.line, borderWidth: v.id === sharedVehicleId ? 2 : 1 }} className="bg-white border rounded-2xl p-4 shadow-sm">
+                  {v.id === sharedVehicleId && (
+                    <p style={{ background: "#FDF1DE", color: "#8A5A08" }} className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full mb-2">
+                      <Share size={11} /> {t("sharedWithYou")}
+                    </p>
+                  )}
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex items-center gap-2">
                       <div style={{ background: COLORS.night }} className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden shrink-0">
@@ -4330,7 +4406,12 @@ function MargshriApp() {
                     </div>
                   )}
                   <div className="flex justify-between items-center mt-3">
-                    <span style={{ color: COLORS.muted }} className="text-xs">{v.seats} {t("seatsOpen")}</span>
+                    <div className="flex items-center gap-2">
+                      <span style={{ color: COLORS.muted }} className="text-xs">{v.seats} {t("seatsOpen")}</span>
+                      <button onClick={() => shareRide(v)} style={{ color: COLORS.teal, borderColor: COLORS.line }} className="flex items-center gap-1 border rounded-lg px-2 py-1 text-[11px] font-bold" aria-label={t("shareRide")}>
+                        <Share size={12} /> {t("shareRide")}
+                      </button>
+                    </div>
                     {already ? (
                       <Badge status={already.status} lang={lang} />
                     ) : (
@@ -5019,9 +5100,16 @@ function MargshriApp() {
                                 </span>
                               )}
                             </div>
-                            <button onClick={() => requireAuth(() => deleteVehicle(v.id))} style={{ color: COLORS.coral, borderColor: COLORS.line }} className="border rounded-lg px-2.5 py-1.5 text-xs font-semibold">
-                              {t("remove")}
-                            </button>
+                            <div className="flex items-center gap-2">
+                              {tab === "open" && (
+                                <button onClick={() => shareRide(v)} style={{ background: "#25D366", color: "white" }} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold">
+                                  <Share size={12} /> {t("shareRide")}
+                                </button>
+                              )}
+                              <button onClick={() => requireAuth(() => deleteVehicle(v.id))} style={{ color: COLORS.coral, borderColor: COLORS.line }} className="border rounded-lg px-2.5 py-1.5 text-xs font-semibold">
+                                {t("remove")}
+                              </button>
+                            </div>
                           </div>
                           {tab !== "past" && (
                             <div className="mt-2">
