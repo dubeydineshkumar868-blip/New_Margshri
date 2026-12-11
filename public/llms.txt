@@ -1,0 +1,28 @@
+# Margshri
+
+> Margshri (margshri.in) is a free ride and vehicle-pool sharing web app for India, focused on Noida, Greater Noida and Delhi NCR. Vehicle owners post a route with free seats; riders book a seat or post their own ride request. It is cost-sharing only (fuel and toll split), with no commission. Tagline: "Ek raasta, sab saath".
+
+Key facts:
+- Works for bikes, cars and buses; local daily office commutes and long-distance trips.
+- No app-store download: open margshri.in in Chrome and use "Add to Home screen".
+- Login with Google. A rider's and owner's phone numbers are shared only after a booking is accepted.
+- Riders and owners rate each other after a ride; both are asked to check each other's original ID when they meet.
+- Languages: English and Hindi.
+
+## Main pages
+
+- [Home](https://margshri.in/): what Margshri is and how it works
+- [Find a ride](https://margshri.in/ride): search rides by route and date, book a seat or post a ride request
+- [Offer a ride](https://margshri.in/drive): post your vehicle, route, time, seats and price per seat
+
+## Popular routes
+
+- [Greater Noida to Noida carpool](https://margshri.in/greater-noida-to-noida-carpool): Pari Chowk, Knowledge Park, Gaur City / Greater Noida West to Sector 62, 18, 16 and Film City
+- [Noida to Delhi carpool](https://margshri.in/noida-to-delhi-carpool): Noida to Connaught Place, ITO, Nehru Place, Saket
+- [Noida to Gurugram carpool](https://margshri.in/noida-to-gurugram-carpool): Noida to Cyber City, Golf Course Road, Udyog Vihar
+- [Noida & Greater Noida office carpool](https://margshri.in/noida-office-carpool): daily office commute groups
+
+## Policies
+
+- [Privacy Policy](https://margshri.in/privacy)
+- [Terms of Service](https://margshri.in/terms)

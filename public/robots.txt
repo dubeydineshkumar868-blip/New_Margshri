@@ -1,4 +1,8 @@
+# Margshri: all search engines and AI crawlers may read the public pages.
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /oauth-callback
+Disallow: /__/
 
 Sitemap: https://margshri.in/sitemap.xml
