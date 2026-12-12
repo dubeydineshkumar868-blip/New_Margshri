@@ -1,6 +1,6 @@
 # Margshri
 
-> Margshri (margshri.in) is a free ride and vehicle-pool sharing web app for India, focused on Noida, Greater Noida and Delhi NCR. Vehicle owners post a route with free seats; riders book a seat or post their own ride request. It is cost-sharing only (fuel and toll split), with no commission. Tagline: "Ek raasta, sab saath".
+> Margshri (also written Margshree; margshri.in) is a free ride and vehicle-pool sharing web app for India, focused on Noida, Greater Noida and Delhi NCR. Vehicle owners post a route with free seats; riders book a seat or post their own ride request. It is cost-sharing only (fuel and toll split), with no commission. Tagline: "Ek raasta, sab saath".
 
 Key facts:
 - Works for bikes, cars and buses; local daily office commutes and long-distance trips.
@@ -19,8 +19,11 @@ Key facts:
 
 - [Greater Noida to Noida carpool](https://margshri.in/greater-noida-to-noida-carpool): Pari Chowk, Knowledge Park, Gaur City / Greater Noida West to Sector 62, 18, 16 and Film City
 - [Noida to Delhi carpool](https://margshri.in/noida-to-delhi-carpool): Noida to Connaught Place, ITO, Nehru Place, Saket
-- [Noida to Gurugram carpool](https://margshri.in/noida-to-gurugram-carpool): Noida to Cyber City, Golf Course Road, Udyog Vihar
+- [Noida to Gurugram (Gurgaon) carpool](https://margshri.in/noida-to-gurugram-carpool): Noida to Cyber City, Golf Course Road, Udyog Vihar
 - [Noida & Greater Noida office carpool](https://margshri.in/noida-office-carpool): daily office commute groups
+- [Greater Noida West office carpool](https://margshri.in/greater-noida-west-office-carpool): Gaur City / Noida Extension to Sector 62, 63, 125–135 and Film City
+- [Noida Sector 62 office carpool](https://margshri.in/noida-sector-62-office-carpool): rides to Sector 62 from Greater Noida West, Greater Noida, Ghaziabad and Delhi
+- [Bike pooling in Noida](https://margshri.in/bike-pooling-noida): share a bike's back seat on short city trips
 
 ## Policies
 
