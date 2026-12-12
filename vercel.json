@@ -6,6 +6,6 @@
     { "source": "/noida-to-delhi-carpool", "destination": "/noida-to-delhi-carpool.html" },
     { "source": "/noida-to-gurugram-carpool", "destination": "/noida-to-gurugram-carpool.html" },
     { "source": "/noida-office-carpool", "destination": "/noida-office-carpool.html" },
-    { "source": "/((?!.*\\.).*)", "destination": "/index.html" }
+    { "source": "/((?!api/)(?!.*\\.).*)", "destination": "/index.html" }
   ]
 }
