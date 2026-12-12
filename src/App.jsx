@@ -1463,8 +1463,8 @@ function MargshriApp() {
     const SITE = "https://margshri.in";
     const meta = {
       landing: {
-        title: "Margshri — Ek raasta, sab saath | Ride & Vehicle Pool Sharing App",
-        desc: "Margshri — bike se bus tak, local aur long-distance vehicle-pool sharing app. Apna route post karo ya seat book karo, cost-sharing par. Free, no commission.",
+        title: "Margshri (Margshree) — Carpool & Bike Pooling App | Noida, Greater Noida, Delhi NCR",
+        desc: "Margshri (Margshree) is a free carpool and bike pooling app for Noida, Greater Noida and Delhi NCR. Post your route or book a seat and split the fuel cost. No commission.",
       },
       rider: {
         title: "Ride dhoondho — carpool & seat booking | Margshri",
@@ -4152,8 +4152,11 @@ function MargshriApp() {
               {[
                 ["/greater-noida-to-noida-carpool", "Greater Noida → Noida"],
                 ["/noida-to-delhi-carpool", "Noida → Delhi"],
-                ["/noida-to-gurugram-carpool", "Noida → Gurugram"],
+                ["/noida-to-gurugram-carpool", "Noida → Gurugram (Gurgaon)"],
                 ["/noida-office-carpool", t("officeCarpool")],
+                ["/greater-noida-west-office-carpool", "Greater Noida West office carpool"],
+                ["/noida-sector-62-office-carpool", "Sector 62 office carpool"],
+                ["/bike-pooling-noida", lang === "hi" ? "नोएडा बाइक पूलिंग" : "Bike pooling Noida"],
               ].map(([href, label]) => (
                 <a key={href} href={href} style={{ color: COLORS.night, borderColor: COLORS.line }} className="bg-white border rounded-full px-3 py-1.5 text-xs font-semibold">
                   {label}
