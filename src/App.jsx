@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy } from "lucide-react";
 import { db, auth, googleProvider } from "./firebase.js";
-import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion } from "firebase/firestore";
+import { getMessaging, getToken, onMessage, isSupported as messagingSupported } from "firebase/messaging";
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, updateProfile, signInWithCredential, GoogleAuthProvider } from "firebase/auth";
 
 const COLORS = {
@@ -199,11 +200,40 @@ const TRANSLATIONS = {
     tabOpenSeats: "Open",
     popularRoutes: "Popular carpool routes",
     shareRide: "Share",
+    notifTitle: "Turn on notifications",
+    notifBody: "Get an alert when someone requests a seat, accepts your request or sends a message.",
+    notifOn: "Turn on",
+    notifLater: "Later",
+    notifBlocked: "Notifications are blocked. Allow them from the browser settings (lock icon → Notifications).",
+    notifDone: "Notifications are on ✅",
     sharedWithYou: "Shared with you",
     sharedRideGone: "This shared ride is full or has already left. Here are other rides.",
     shareRideSeats: "{n} seat(s) free",
     shareRideCta: "Book a seat",
-    shareRideFooter: "Margshri: Ek raasta, sab saath",
+    shareRideFooter: "Margshri: Share the ride, split the cost",
+    errStatusSave: "Couldn't update the status. Please try again.",
+    errRequestSave: "Couldn't send your request. Please try again.",
+    errVehicleSave: "Couldn't post your vehicle. Please try again.",
+    errVehicleRemove: "Couldn't remove the vehicle. Please try again.",
+    errSettingsSave: "Couldn't save the settings. Please try again.",
+    errGenericSave: "Couldn't save. Please try again.",
+    errRiderPostsLoad: "Couldn't load ride requests. Please check your connection.",
+    errReviewsLoad: "Couldn't load reviews. Please check your connection.",
+    errReviewSave: "Couldn't submit your review. Please try again.",
+    errRequestsLoad: "Couldn't load bookings. Please check your connection.",
+    errRequestCancel: "Couldn't cancel the request. Please try again.",
+    errPhoneSave: "Couldn't save your phone number. Please try again.",
+    errMessagesLoad: "Couldn't load messages. Please check your connection.",
+    errMessageSend: "Couldn't send the message. Please try again.",
+    errConnect: "Couldn't connect to Margshri. Please check your internet connection and try again.",
+    errFeedbackSave: "Couldn't submit your feedback. Please try again.",
+    errComplaintSave: "Couldn't submit your complaint. Please try again.",
+    errComplaintDelete: "Couldn't delete the complaint. Please try again.",
+    errCancel: "Couldn't cancel the booking. Please try again.",
+    errBookingDelete: "Couldn't delete the booking. Please try again.",
+    errBlock: "Couldn't block this user. Please try again.",
+    errSeatsLeft: "Only {n} seat(s) left.",
+    errSeatsTooMany: "Only {n} seat(s) left, but this request asks for {m}. Decline it or ask the rider to reduce the seats.",
     budgetPerSeat: "Budget per seat",
     budgetHint: "Optional. Helps owners decide; the owner sends the final price.",
     riderBudget: "Budget",
@@ -629,11 +659,40 @@ const TRANSLATIONS = {
     tabOpenSeats: "सीट खाली",
     popularRoutes: "लोकप्रिय कारपूल रूट",
     shareRide: "शेयर",
+    notifTitle: "नोटिफिकेशन चालू करें",
+    notifBody: "कोई सीट माँगे, आपकी रिक्वेस्ट स्वीकार हो या मैसेज आए, तुरंत पता चलेगा।",
+    notifOn: "चालू करें",
+    notifLater: "बाद में",
+    notifBlocked: "नोटिफिकेशन बंद हैं। ब्राउज़र सेटिंग (ताले का निशान → Notifications) से चालू करें।",
+    notifDone: "नोटिफिकेशन चालू हैं ✅",
     sharedWithYou: "आपके साथ शेयर की गई राइड",
     sharedRideGone: "यह शेयर की गई राइड भर चुकी है या निकल चुकी है। ये रहीं दूसरी राइड्स।",
     shareRideSeats: "{n} सीट खाली",
     shareRideCta: "सीट बुक करें",
-    shareRideFooter: "Margshri: एक रास्ता, सब साथ",
+    shareRideFooter: "मार्गश्री: एक रास्ता, सब साथ",
+    errStatusSave: "स्थिति अपडेट नहीं हो सकी। कृपया दोबारा कोशिश करें।",
+    errRequestSave: "आपकी रिक्वेस्ट नहीं भेजी जा सकी। कृपया दोबारा कोशिश करें।",
+    errVehicleSave: "आपका वाहन पोस्ट नहीं हो सका। कृपया दोबारा कोशिश करें।",
+    errVehicleRemove: "वाहन हटाया नहीं जा सका। कृपया दोबारा कोशिश करें।",
+    errSettingsSave: "सेटिंग सेव नहीं हो सकी। कृपया दोबारा कोशिश करें।",
+    errGenericSave: "सेव नहीं हो सका। कृपया दोबारा कोशिश करें।",
+    errRiderPostsLoad: "राइड रिक्वेस्ट लोड नहीं हो सकीं। कृपया अपना इंटरनेट जाँचें।",
+    errReviewsLoad: "रिव्यू लोड नहीं हो सके। कृपया अपना इंटरनेट जाँचें।",
+    errReviewSave: "आपका रिव्यू सबमिट नहीं हो सका। कृपया दोबारा कोशिश करें।",
+    errRequestsLoad: "बुकिंग लोड नहीं हो सकीं। कृपया अपना इंटरनेट जाँचें।",
+    errRequestCancel: "रिक्वेस्ट रद्द नहीं हो सकी। कृपया दोबारा कोशिश करें।",
+    errPhoneSave: "आपका फ़ोन नंबर सेव नहीं हो सका। कृपया दोबारा कोशिश करें।",
+    errMessagesLoad: "संदेश लोड नहीं हो सके। कृपया अपना इंटरनेट जाँचें।",
+    errMessageSend: "संदेश नहीं भेजा जा सका। कृपया दोबारा कोशिश करें।",
+    errConnect: "मार्गश्री से कनेक्ट नहीं हो सका। कृपया अपना इंटरनेट जाँचें और दोबारा कोशिश करें।",
+    errFeedbackSave: "आपका फ़ीडबैक सबमिट नहीं हो सका। कृपया दोबारा कोशिश करें।",
+    errComplaintSave: "आपकी शिकायत सबमिट नहीं हो सकी। कृपया दोबारा कोशिश करें।",
+    errComplaintDelete: "शिकायत हटाई नहीं जा सकी। कृपया दोबारा कोशिश करें।",
+    errCancel: "बुकिंग रद्द नहीं हो सकी। कृपया दोबारा कोशिश करें।",
+    errBookingDelete: "बुकिंग हटाई नहीं जा सकी। कृपया दोबारा कोशिश करें।",
+    errBlock: "इस उपयोगकर्ता को ब्लॉक नहीं किया जा सका। कृपया दोबारा कोशिश करें।",
+    errSeatsLeft: "सिर्फ़ {n} सीट बची है।",
+    errSeatsTooMany: "सिर्फ़ {n} सीट बची है, जबकि इस रिक्वेस्ट में {m} सीट माँगी गई है। इसे अस्वीकार करें या सवारी से सीट कम करने को कहें।",
     budgetPerSeat: "प्रति सीट बजट",
     budgetHint: "वैकल्पिक। मालिक को अंदाज़ा मिलता है; आख़िरी किराया मालिक भेजेगा।",
     riderBudget: "बजट",
@@ -897,6 +956,10 @@ const USERS_COLLECTION = "users";
 const SETTINGS_COLLECTION = "settings";
 const REFERRALS_COLLECTION = "referrals"; // doc id = new user's uid (one referral per person)
 const REFERRAL_CODES_COLLECTION = "referralCodes"; // doc id = code → { uid, name }
+const FCM_TOKENS_COLLECTION = "fcmTokens"; // doc id = uid → { tokens: [...] } (this person's phones)
+// Public Web Push key from Firebase Console → Project settings → Cloud Messaging → Web Push certificates.
+// Set it in Vercel as VITE_FCM_VAPID_KEY. Without it, notifications simply stay off.
+const FCM_VAPID_KEY = (import.meta.env && import.meta.env.VITE_FCM_VAPID_KEY) || "";
 
 // Same uid always gives the same code, e.g. "MS7K2QPX". No confusing 0/O/1/I.
 const REFERRAL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -1333,6 +1396,11 @@ function MargshriApp() {
     setErrorMsg(msg);
     errorTimerRef.current = setTimeout(() => setErrorMsg(""), 5000);
   };
+  const [successMsg, setSuccessMsg] = useState("");
+  const showSuccess = (msg) => {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(""), 4000);
+  };
 
   // Each main screen has its own address, so the phone's Back button works like a
   // real app (Back from "Find a ride" goes Home instead of closing the installed app).
@@ -1768,7 +1836,7 @@ function MargshriApp() {
     }
     setMyPhone(phone);
     setDoc(doc(db, PROFILES_COLLECTION, user.uid), { phone }, { merge: true }).catch(() => {
-      showError("Phone number save nahi hua, dubara try karo.");
+      showError(t("errPhoneSave"));
     });
     setShowPhoneModal(false);
     setPhoneInput("");
@@ -1992,7 +2060,7 @@ function MargshriApp() {
         // (Demo "seed" rides removed: they could appear as fake rides on a fresh phone.)
       },
       () => {
-        if (user) showError("Firebase se connect nahi ho paya. Config aur Firestore setup check karo.");
+        if (user) showError(t("errConnect"));
         setDataLoaded(true);
       }
     );
@@ -2003,22 +2071,22 @@ function MargshriApp() {
         setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         if (!snap.metadata.fromCache) setRequestsLoaded(true); // real bookings from the server
       },
-      () => { if (user) showError("Requests load nahi ho paaye."); }
+      () => { if (user) showError(t("errRequestsLoad")); }
     );
     const unsubRiderPosts = onSnapshot(
       collection(db, RIDER_POSTS_COLLECTION),
       (snap) => setRiderPosts(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => { if (user) showError("Rider requests load nahi ho paaye."); }
+      () => { if (user) showError(t("errRiderPostsLoad")); }
     );
     const unsubMessages = onSnapshot(
       collection(db, MESSAGES_COLLECTION),
       (snap) => setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => { if (user) showError("Messages load nahi ho paaye."); }
+      () => { if (user) showError(t("errMessagesLoad")); }
     );
     const unsubReviews = onSnapshot(
       collection(db, REVIEWS_COLLECTION),
       (snap) => setReviews(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => { if (user) showError("Reviews load nahi ho paaye."); }
+      () => { if (user) showError(t("errReviewsLoad")); }
     );
     const unsubComplaints = onSnapshot(
       collection(db, COMPLAINTS_COLLECTION),
@@ -2363,13 +2431,103 @@ function MargshriApp() {
     setScreen(chosenRole === "rider" ? "rider" : "owner");
   };
 
+  // ---- Phone notifications (Firebase Cloud Messaging) ----
+  const [notifSupported, setNotifSupported] = useState(false);
+  const [notifPerm, setNotifPerm] = useState(() => (typeof Notification !== "undefined" ? Notification.permission : "unsupported"));
+  const [notifHidden, setNotifHidden] = useState(() => {
+    try { return Number(localStorage.getItem("margshri-notif-later") || 0) > Date.now(); } catch { return false; }
+  });
+  useEffect(() => {
+    if (!FCM_VAPID_KEY || typeof Notification === "undefined" || !("serviceWorker" in navigator)) return;
+    messagingSupported().then((ok) => setNotifSupported(!!ok)).catch(() => {});
+  }, []);
+  const saveFcmToken = async () => {
+    const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    const token = await getToken(getMessaging(), { vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: reg });
+    if (token && auth.currentUser) {
+      await setDoc(doc(db, FCM_TOKENS_COLLECTION, auth.currentUser.uid), { tokens: arrayUnion(token), lang, updatedAt: Date.now() }, { merge: true });
+    }
+  };
+  // Already allowed on this phone → keep its token fresh after every login.
+  useEffect(() => {
+    if (!user || !notifSupported || notifPerm !== "granted") return;
+    saveFcmToken().catch(() => {});
+  }, [user?.uid, notifSupported, notifPerm, lang]);
+  // App open in front: show the alert as a normal phone notification too.
+  useEffect(() => {
+    if (!notifSupported || notifPerm !== "granted") return;
+    let unsub = () => {};
+    try {
+      unsub = onMessage(getMessaging(), (payload) => {
+        const n = payload.notification || {};
+        navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js").then((reg) => {
+          if (reg) reg.showNotification(n.title || "Margshri", { body: n.body || "", icon: "/icon-192.png", data: { link: (payload.fcmOptions && payload.fcmOptions.link) || "/" } });
+        });
+      });
+    } catch {}
+    return () => unsub();
+  }, [notifSupported, notifPerm]);
+  const enableNotifications = async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      setNotifPerm(perm);
+      if (perm === "granted") {
+        await saveFcmToken();
+        showSuccess(t("notifDone"));
+      } else if (perm === "denied") {
+        showError(t("notifBlocked"));
+      }
+    } catch {
+      showError(t("notifBlocked"));
+    }
+  };
+  const notifLater = () => {
+    setNotifHidden(true);
+    try { localStorage.setItem("margshri-notif-later", String(Date.now() + 3 * 24 * 60 * 60 * 1000)); } catch {}
+  };
+  const showNotifBanner = !!user && notifSupported && notifPerm === "default" && !notifHidden;
+  // Ask the server to alert the other person. Fire-and-forget: never blocks the app.
+  const lastChatNotifyRef = React.useRef({});
+  const notifyOther = async (type, id) => {
+    try {
+      if (!id || !auth.currentUser) return;
+      if (type === "message") {
+        const key = activeChat?.requestId || "";
+        const last = lastChatNotifyRef.current[key] || 0;
+        if (Date.now() - last < 60 * 1000) return; // at most one chat alert a minute per chat
+        lastChatNotifyRef.current[key] = Date.now();
+      }
+      const idToken = await auth.currentUser.getIdToken();
+      fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ type, id }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {}
+  };
+  const NotifBanner = () =>
+    showNotifBanner ? (
+      <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0" }} className="border rounded-2xl p-3 mb-4 flex items-start gap-3">
+        <div style={{ background: COLORS.amber }} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-lg">🔔</div>
+        <div className="flex-1 min-w-0">
+          <p style={{ color: COLORS.night }} className="text-sm font-bold">{t("notifTitle")}</p>
+          <p style={{ color: "#5B3B05" }} className="text-xs mt-0.5">{t("notifBody")}</p>
+          <div className="flex gap-2 mt-2">
+            <button onClick={enableNotifications} style={{ background: COLORS.night, color: "white" }} className="text-xs font-bold px-3 py-1.5 rounded-lg">{t("notifOn")}</button>
+            <button onClick={notifLater} style={{ color: "#8A5A08" }} className="text-xs font-semibold px-2 py-1.5">{t("notifLater")}</button>
+          </div>
+        </div>
+      </div>
+    ) : null;
+
   const withSync = async (fn) => {
     setSyncing(true);
     setErrorMsg("");
     try {
       await fn();
     } catch {
-      showError("Save nahi ho paya, dubara try karo.");
+      showError(t("errGenericSave"));
     } finally {
       setSyncing(false);
     }
@@ -2382,7 +2540,7 @@ function MargshriApp() {
 
     // Guard: even for instant booking, never let a request exceed available seats
     if (vehicle.instantBooking && seatsRequested > (vehicle.seats || 0)) {
-      showError(`Sirf ${vehicle.seats || 0} seat(s) bachi hain.`);
+      showError(t("errSeatsLeft").replace("{n}", vehicle.seats || 0));
       return;
     }
 
@@ -2407,9 +2565,11 @@ function MargshriApp() {
         createdAt: Date.now(),
       };
       setRequests((prev) => [...prev, { id: "temp-" + Date.now(), ...newReq }]);
-      addDoc(collection(db, REQUESTS_COLLECTION), newReq).catch(() => {
-        showError("Request save nahi ho paya, dubara try karo.");
-      });
+      addDoc(collection(db, REQUESTS_COLLECTION), newReq)
+        .then((ref) => notifyOther("request_new", ref.id))
+        .catch(() => {
+          showError(t("errRequestSave"));
+        });
 
       // Instant booking: seats left update automatically, because they are counted from
       // accepted bookings. The owner's app also saves the new number (see sync below).
@@ -2424,15 +2584,19 @@ function MargshriApp() {
       const vehicle = vehicles.find((v) => v.id === req.vehicleId);
       const seatsBooked = req.seats || 1;
       if (vehicle && seatsBooked > (vehicle.seats || 0)) {
-        showError(`Sirf ${vehicle.seats || 0} seat(s) bachi hain, is request mein ${seatsBooked} maangi gayi hain — pehle isko reject karo ya rider se seats kam karne ko kaho.`);
+        showError(t("errSeatsTooMany").replace("{n}", vehicle.seats || 0).replace("{m}", seatsBooked));
         return;
       }
     }
 
     setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
-    updateDoc(doc(db, REQUESTS_COLLECTION, id), { status }).catch(() => {
-      showError("Status save nahi ho paya, dubara try karo.");
-    });
+    updateDoc(doc(db, REQUESTS_COLLECTION, id), { status })
+      .then(() => {
+        if (["accepted", "rejected", "cancelled"].includes(status)) notifyOther("request_update", id);
+      })
+      .catch(() => {
+        showError(t("errStatusSave"));
+      });
 
     // On acceptance, deduct the booked seats from the vehicle's available seats
     // Seats left are recalculated from bookings automatically; the owner's app saves the
@@ -2500,7 +2664,7 @@ function MargshriApp() {
       setVehicles((prev) => [...prev, { id: "temp-" + Date.now(), ...newVehicle }]);
       setVform({ type: "car", from: "", to: "", seats: "", date: "", clock: "", price: "", duration: "", vehicleName: "", vehicleNumber: "", instantBooking: false, tags: { womenOnly: false, nonSmoker: false, ac: false, luggage: false }, routeType: "direct", stops: [] });
       addDoc(collection(db, VEHICLES_COLLECTION), newVehicle).catch(() => {
-        showError("Vehicle save nahi ho paya, dubara try karo.");
+        showError(t("errVehicleSave"));
       });
     });
 
@@ -2544,7 +2708,7 @@ function MargshriApp() {
       setRiderPosts((prev) => [...prev, { id: "temp-" + Date.now(), ...newPost }]);
       setRform({ from: "", to: "", date: "", clock: "", seatsNeeded: 1, budget: "" });
       addDoc(collection(db, RIDER_POSTS_COLLECTION), newPost).catch(() => {
-        showError("Request save nahi ho paya, dubara try karo.");
+        showError(t("errRequestSave"));
       });
     });
 
@@ -2566,9 +2730,11 @@ function MargshriApp() {
   const offerRide = (postId, offerPrice) => {
     const updates = { status: "matched", ownerName: name, ownerId: user?.uid || null, ownerPhone: myPhone || null, ownerPhoto: user?.photoURL || null, offerPrice: offerPrice || null };
     setRiderPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...updates } : p)));
-    updateDoc(doc(db, RIDER_POSTS_COLLECTION, postId), updates).catch(() => {
-      showError("Status save nahi ho paya, dubara try karo.");
-    });
+    updateDoc(doc(db, RIDER_POSTS_COLLECTION, postId), updates)
+      .then(() => notifyOther("offer", postId))
+      .catch(() => {
+        showError(t("errStatusSave"));
+      });
   };
 
   const openChat = (requestId, otherName) => {
@@ -2595,17 +2761,21 @@ function MargshriApp() {
     };
     setMessages((prev) => [...prev, { id: "temp-" + Date.now(), ...newMsg }]);
     if (typeof presetText !== "string") setMessageText("");
-    addDoc(collection(db, MESSAGES_COLLECTION), newMsg).catch(() => {
-      showError("Message send nahi hua, dubara try karo.");
-    });
+    addDoc(collection(db, MESSAGES_COLLECTION), newMsg)
+      .then((ref) => notifyOther("message", ref.id))
+      .catch(() => {
+        showError(t("errMessageSend"));
+      });
   };
 
   const cancelRequest = (id) => {
     const req = requests.find((r) => r.id === id);
     setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: "cancelled" } : r)));
-    updateDoc(doc(db, REQUESTS_COLLECTION, id), { status: "cancelled" }).catch(() => {
-      showError("Cancel nahi ho paya, dubara try karo.");
-    });
+    updateDoc(doc(db, REQUESTS_COLLECTION, id), { status: "cancelled" })
+      .then(() => notifyOther("request_update", id))
+      .catch(() => {
+        showError(t("errCancel"));
+      });
     // Seats come back automatically: a cancelled booking no longer counts as taken.
   };
 
@@ -2625,14 +2795,14 @@ function MargshriApp() {
   const deleteVehicle = (id) => {
     setVehicles((prev) => prev.filter((v) => v.id !== id));
     deleteDoc(doc(db, VEHICLES_COLLECTION, id)).catch(() => {
-      showError("Vehicle remove nahi ho paya, dubara try karo.");
+      showError(t("errVehicleRemove"));
     });
   };
 
   const cancelRiderPost = (id) => {
     setRiderPosts((prev) => prev.filter((p) => p.id !== id));
     deleteDoc(doc(db, RIDER_POSTS_COLLECTION, id)).catch(() => {
-      showError("Request cancel nahi ho paya, dubara try karo.");
+      showError(t("errRequestCancel"));
     });
   };
 
@@ -2692,7 +2862,7 @@ function MargshriApp() {
     };
     setComplaints((prev) => [...prev, { id: "temp-" + Date.now(), ...newReport }]);
     addDoc(collection(db, COMPLAINTS_COLLECTION), newReport).catch(() => {
-      showError("Complaint submit nahi hui, dubara try karo.");
+      showError(t("errComplaintSave"));
     });
     setActiveReport(null);
     setReportText("");
@@ -2707,7 +2877,7 @@ function MargshriApp() {
     if (!blockEmailInput.trim()) return;
     const email = blockEmailInput.trim().toLowerCase();
     setDoc(doc(db, BLOCKS_COLLECTION, email), { reason: blockReasonInput.trim() || "Koi reason nahi diya gaya", blockedAt: Date.now() }).catch(() => {
-      showError("Block nahi ho paya, dubara try karo.");
+      showError(t("errBlock"));
     });
     setBlockEmailInput("");
     setBlockReasonInput("");
@@ -2738,7 +2908,7 @@ function MargshriApp() {
         setSettingsSaved(true);
         setTimeout(() => setSettingsSaved(false), 3000);
       })
-      .catch(() => showError("Settings save nahi hui, dubara try karo."));
+      .catch(() => showError(t("errSettingsSave")));
   };
 
   const submitFeedback = () => {
@@ -2751,7 +2921,7 @@ function MargshriApp() {
     };
     setAppFeedback((prev) => [...prev, { id: "temp-" + Date.now(), ...newFeedback }]);
     addDoc(collection(db, APP_FEEDBACK_COLLECTION), newFeedback).catch(() => {
-      showError("Feedback submit nahi hua, dubara try karo.");
+      showError(t("errFeedbackSave"));
     });
     setFeedbackText("");
     setShowFeedbackModal(false);
@@ -2765,14 +2935,14 @@ function MargshriApp() {
   const deleteRequestAdmin = (id) => {
     setRequests((prev) => prev.filter((r) => r.id !== id));
     deleteDoc(doc(db, REQUESTS_COLLECTION, id)).catch(() => {
-      showError("Booking delete nahi hui, dubara try karo.");
+      showError(t("errBookingDelete"));
     });
   };
 
   const deleteComplaint = (id) => {
     setComplaints((prev) => prev.filter((c) => c.id !== id));
     deleteDoc(doc(db, COMPLAINTS_COLLECTION, id)).catch(() => {
-      showError("Complaint delete nahi hui, dubara try karo.");
+      showError(t("errComplaintDelete"));
     });
   };
 
@@ -2807,7 +2977,7 @@ function MargshriApp() {
     };
     setReviews((prev) => [...prev, { id: "temp-" + Date.now(), ...newReview }]);
     addDoc(collection(db, REVIEWS_COLLECTION), newReview).catch(() => {
-      showError("Review save nahi hua, dubara try karo.");
+      showError(t("errReviewSave"));
     });
     setActiveReview(null);
     setReviewRating(5);
@@ -4171,6 +4341,11 @@ function MargshriApp() {
         </div>
       )}
 
+      {successMsg && (
+        <div style={{ background: "#E4F3EF", color: "#1F6F63" }} className="text-xs font-semibold text-center py-2 px-4">
+          {successMsg}
+        </div>
+      )}
       {errorMsg && (
         <div style={{ background: "#FBE9E7", color: COLORS.coral }} className="flex items-center justify-center gap-2 text-xs font-semibold text-center py-2 px-4">
           <span>{errorMsg}</span>
@@ -4196,6 +4371,7 @@ function MargshriApp() {
       {screen === "rider" && dataLoaded && (
         <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl mx-auto">
           <div className="mb-4"><ModeToggle /></div>
+          <NotifBanner />
           <SectionHeading icon={Search}>{t("findRide")}</SectionHeading>
           <div style={{ borderColor: COLORS.line }} className="bg-white border shadow-sm rounded-2xl p-4 mb-6">
             <div className="grid grid-cols-2 gap-3 mb-3">
@@ -4645,6 +4821,7 @@ function MargshriApp() {
             </div>
           )}
           <div className="mb-4"><ModeToggle /></div>
+          <NotifBanner />
           <SectionHeading icon={Car}>{t("postYourVehicle")}</SectionHeading>
           <div style={{ borderColor: COLORS.line }} className="bg-white border shadow-sm rounded-2xl p-4 mb-8">
             <div className="flex gap-2 mb-3">
