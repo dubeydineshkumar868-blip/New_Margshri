@@ -4150,6 +4150,7 @@ function MargshriApp() {
             <p style={{ color: COLORS.night }} className="text-sm font-bold text-center mb-3">{t("popularRoutes")}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {[
+                ["/carpool-noida", lang === "hi" ? "नोएडा कारपूल" : "Carpool in Noida"],
                 ["/greater-noida-to-noida-carpool", "Greater Noida → Noida"],
                 ["/noida-to-delhi-carpool", "Noida → Delhi"],
                 ["/noida-to-gurugram-carpool", "Noida → Gurugram (Gurgaon)"],
