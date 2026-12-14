@@ -37,6 +37,10 @@
       "destination": "/bike-pooling-noida.html"
     },
     {
+      "source": "/carpool-noida",
+      "destination": "/carpool-noida.html"
+    },
+    {
       "source": "/((?!api/)(?!.*\\.).*)",
       "destination": "/index.html"
     }
