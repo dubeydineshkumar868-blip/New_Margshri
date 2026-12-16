@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy } from "lucide-react";
+import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook } from "lucide-react";
 import { db, auth, googleProvider } from "./firebase.js";
 import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion } from "firebase/firestore";
 import { getMessaging, getToken, onMessage, isSupported as messagingSupported } from "firebase/messaging";
@@ -4165,6 +4165,15 @@ function MargshriApp() {
               ))}
             </div>
           </nav>
+          {/* Official social pages */}
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <a href="https://www.instagram.com/margshri_official/" target="_blank" rel="noopener noreferrer me" aria-label="Margshri on Instagram" style={{ color: COLORS.night, borderColor: COLORS.line }} className="bg-white border rounded-full px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
+              <Instagram size={14} /> @margshri_official
+            </a>
+            <a href="https://www.facebook.com/Margshriofficial/" target="_blank" rel="noopener noreferrer me" aria-label="Margshri on Facebook" style={{ color: COLORS.night, borderColor: COLORS.line }} className="bg-white border rounded-full px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
+              <Facebook size={14} /> Facebook
+            </a>
+          </div>
           <button onClick={() => setShowSafetyModal(true)} style={{ color: COLORS.muted }} className="text-xs underline text-center block mx-auto mb-2">
             {t("safetyLink")}
           </button>
