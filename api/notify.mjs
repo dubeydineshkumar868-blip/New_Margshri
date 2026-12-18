@@ -28,6 +28,7 @@ const TEXT = {
     riderCancelled: ["Booking cancelled", "{rider} cancelled their booking on {route}."],
     offer: ["A ride has been offered to you", "{owner} offered a ride on {route} at ₹{price} per seat."],
     message: ["New message from {sender}", "{text}"],
+    routeAlert: ["New ride on your route", "{owner} is going {route} on {time}{more} · ₹{price} per seat. Book before the seats fill up."],
   },
   hi: {
     newRequest: ["नई सीट रिक्वेस्ट", "{rider} ने {route} पर {seats} सीट माँगी है · ₹{fare} प्रति सीट"],
@@ -38,8 +39,10 @@ const TEXT = {
     riderCancelled: ["बुकिंग रद्द", "{rider} ने {route} की बुकिंग रद्द कर दी है।"],
     offer: ["आपको राइड ऑफ़र मिला है", "{owner} ने {route} के लिए ₹{price} प्रति सीट पर राइड ऑफ़र की है।"],
     message: ["{sender} का नया संदेश", "{text}"],
+    routeAlert: ["आपके रूट पर नई राइड", "{owner} {time}{more} को {route} जा रहे हैं · ₹{price} प्रति सीट। सीटें भरने से पहले बुक करें।"],
   },
 };
+const MORE = { en: " (+{n} more days)", hi: " (+{n} और दिन)" };
 const fill = (str, vars) => str.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""));
 
 // Works out who gets the notification and what happened. Returns null when nothing should be sent.
@@ -116,13 +119,56 @@ async function buildNotice(db, caller, type, id) {
     if (!to) return null;
     return { to, key: "message", vars: { sender: clip(m.senderName, 30), text: clip(m.text, 120) }, link: linkFor[to] || "/" };
   }
+  if (type === "vehicle_new") {
+    // A driver just posted a ride: alert riders whose saved route matches it.
+    const vSnap = await db.collection("vehicles").doc(id).get();
+    if (!vSnap.exists) return null;
+    const v = vSnap.data();
+    if (v.ownerId !== caller) return null;
+    if (!v.createdAt || Date.now() - v.createdAt > 10 * 60 * 1000) return null; // only fresh posts
+    if (v.timestamp && v.timestamp < Date.now()) return null;
+    const norm = (x) => String(x || "").trim().toLowerCase();
+    const vFrom = norm(v.from);
+    const vTo = [norm(v.to), ...(v.stops || []).map((st) => norm(st && st.name))];
+    const now = Date.now();
+    const aSnap = await db.collection("routeAlerts").where("type", "==", v.type).get();
+    const seen = new Set();
+    const alerts = [];
+    aSnap.forEach((d) => {
+      const a = d.data();
+      if (!a.uid || a.uid === caller || seen.has(a.uid)) return;
+      if (a.expiresAt && a.expiresAt < now) return;
+      if (a.mode && v.mode && a.mode !== v.mode) return;
+      if (a.lastNotifiedAt && now - a.lastNotifiedAt < 3 * 60 * 60 * 1000) return; // max one alert per 3 hours
+      const aFrom = norm(a.from);
+      const aTo = norm(a.to);
+      // Same rule as the app's search box: the ride's place name contains what the rider typed.
+      if (!aFrom || !aTo || !vFrom.includes(aFrom) || !vTo.some((p) => p && p.includes(aTo))) return;
+      seen.add(a.uid);
+      alerts.push({ uid: a.uid, ref: d.ref });
+    });
+    if (!alerts.length) return null;
+    let extra = 0;
+    if (v.repeatGroup) {
+      const g = await db.collection("vehicles").where("repeatGroup", "==", v.repeatGroup).get();
+      extra = Math.max(0, g.size - 1);
+    }
+    return {
+      to: alerts.slice(0, 50),
+      key: "routeAlert",
+      vars: { owner: clip(v.owner, 30), route: `${clip(v.from, 40)} → ${clip(v.to, 40)}`, time: clip(v.time, 40), price: v.price ?? "", extra },
+      link: `/ride?v=${id}`,
+    };
+  }
   return null;
 }
 
 // Title and body in the person's own app language (saved with their phone token).
 function wording(notice, lang) {
-  const set = TEXT[lang === "hi" ? "hi" : "en"][notice.key];
-  return { title: fill(set[0], notice.vars), body: fill(set[1], notice.vars) };
+  const l = lang === "hi" ? "hi" : "en";
+  const set = TEXT[l][notice.key];
+  const vars = { ...notice.vars, more: notice.vars.extra ? MORE[l].replace("{n}", notice.vars.extra) : "" };
+  return { title: fill(set[0], vars), body: fill(set[1], vars) };
 }
 
 export default async function handler(req, res) {
@@ -142,7 +188,7 @@ export default async function handler(req, res) {
   }
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
   const { type, id } = body;
-  if (!["request_new", "request_update", "offer", "message"].includes(type) || typeof id !== "string" || !id || id.length > 128 || id.includes("/")) {
+  if (!["request_new", "request_update", "offer", "message", "vehicle_new"].includes(type) || typeof id !== "string" || !id || id.length > 128 || id.includes("/")) {
     return res.status(400).json({ error: "bad request" });
   }
 
@@ -155,11 +201,25 @@ export default async function handler(req, res) {
   }
   if (!notice) return res.status(200).json({ sent: 0 });
 
-  const tokRef = db.collection("fcmTokens").doc(notice.to);
+  // One person (booking, offer, chat) or several riders (route alert)
+  const recipients = Array.isArray(notice.to) ? notice.to : [{ uid: notice.to }];
+  let sent = 0;
+  for (const r of recipients) {
+    try {
+      const n = await sendTo(db, r.uid, notice, type, id);
+      sent += n;
+      if (n && r.ref) await r.ref.update({ lastNotifiedAt: Date.now() }).catch(() => {});
+    } catch {}
+  }
+  return res.status(200).json({ sent });
+}
+
+async function sendTo(db, uid, notice, type, id) {
+  const tokRef = db.collection("fcmTokens").doc(uid);
   const tokSnap = await tokRef.get();
   const tokData = tokSnap.exists ? tokSnap.data() : {};
   const tokens = (Array.isArray(tokData.tokens) ? tokData.tokens : []).slice(-10);
-  if (!tokens.length) return res.status(200).json({ sent: 0 });
+  if (!tokens.length) return 0;
   const { title, body: text } = wording(notice, tokData.lang);
 
   const result = await getMessaging().sendEachForMulticast({
@@ -178,6 +238,5 @@ export default async function handler(req, res) {
     if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") dead.push(tokens[i]);
   });
   if (dead.length) await tokRef.update({ tokens: FieldValue.arrayRemove(...dead) }).catch(() => {});
-
-  return res.status(200).json({ sent: result.successCount });
+  return result.successCount;
 }
