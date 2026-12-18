@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook } from "lucide-react";
 import { db, auth, googleProvider } from "./firebase.js";
-import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion, query, where, writeBatch } from "firebase/firestore";
 import { getMessaging, getToken, onMessage, isSupported as messagingSupported } from "firebase/messaging";
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, updateProfile, signInWithCredential, GoogleAuthProvider } from "firebase/auth";
 
@@ -298,6 +298,23 @@ const TRANSLATIONS = {
     multiStop: "Multi-stop route",
     addStop: "+ Add Stop",
     postVehicle: "Post Vehicle",
+    repeatLabel: "Repeat this ride (daily office trip)",
+    repeatHint: "Post the same ride on the days you choose, in one go.",
+    repeatWeeks1: "1 week",
+    repeatWeeks2: "2 weeks",
+    repeatPreview: "{n} rides will be posted",
+    repeatPosted: "{n} rides posted. You can change or cancel each one separately in My posted vehicles.",
+    errRepeatDays: "Choose at least one day, starting from the date above.",
+    alertTitle: "Get notified when a ride is posted on this route",
+    alertBtn: "🔔 Notify me",
+    alertSet: "✅ Alert is on for this route. You'll get a phone notification when a ride is posted.",
+    alertSaved: "Route alert saved. You'll get a notification when a ride is posted on this route.",
+    alertNeedFromTo: "Enter both From and To above to set an alert.",
+    alertMax: "You can keep up to 5 route alerts. Remove one to add another.",
+    alertNeedsNotif: "Please allow notifications to get route alerts. On iPhone, first add Margshri to your Home Screen.",
+    myAlerts: "My route alerts",
+    alertRemoved: "Route alert removed.",
+    alertExpiry: "Alerts stay on for 30 days.",
     ridersLookingForRide: "Riders looking for a ride",
     noRidersSearching: "No rider is searching right now.",
     offerRide: "Offer Ride",
@@ -757,6 +774,23 @@ const TRANSLATIONS = {
     multiStop: "मल्टी-स्टॉप रूट",
     addStop: "+ स्टॉप जोड़ें",
     postVehicle: "वाहन पोस्ट करें",
+    repeatLabel: "यह राइड दोहराएँ (रोज़ की ऑफ़िस ट्रिप)",
+    repeatHint: "चुने हुए दिनों पर यही राइड एक बार में पोस्ट हो जाएगी।",
+    repeatWeeks1: "1 हफ़्ता",
+    repeatWeeks2: "2 हफ़्ते",
+    repeatPreview: "{n} राइड पोस्ट होंगी",
+    repeatPosted: "{n} राइड पोस्ट हो गईं। हर राइड को 'मेरे पोस्ट किए वाहन' में अलग से बदल या रद्द कर सकते हैं।",
+    errRepeatDays: "ऊपर दी गई तारीख़ से कम से कम एक दिन चुनें।",
+    alertTitle: "इस रूट पर राइड आते ही सूचना पाएँ",
+    alertBtn: "🔔 मुझे बताएँ",
+    alertSet: "✅ इस रूट का अलर्ट चालू है। राइड पोस्ट होते ही फ़ोन पर सूचना मिलेगी।",
+    alertSaved: "रूट अलर्ट सेव हो गया। इस रूट पर राइड पोस्ट होते ही सूचना मिलेगी।",
+    alertNeedFromTo: "अलर्ट लगाने के लिए ऊपर कहाँ से और कहाँ तक, दोनों भरें।",
+    alertMax: "आप ज़्यादा से ज़्यादा 5 रूट अलर्ट रख सकते हैं। नया जोड़ने के लिए एक हटाएँ।",
+    alertNeedsNotif: "रूट अलर्ट के लिए नोटिफ़िकेशन की अनुमति दें। iPhone पर पहले Margshri को होम स्क्रीन पर जोड़ें।",
+    myAlerts: "मेरे रूट अलर्ट",
+    alertRemoved: "रूट अलर्ट हटा दिया गया।",
+    alertExpiry: "अलर्ट 30 दिन तक चालू रहता है।",
     ridersLookingForRide: "राइड ढूंढ रहे यात्री",
     noRidersSearching: "अभी कोई यात्री खोज नहीं रहा है।",
     offerRide: "राइड ऑफर करें",
@@ -956,10 +990,31 @@ const USERS_COLLECTION = "users";
 const SETTINGS_COLLECTION = "settings";
 const REFERRALS_COLLECTION = "referrals"; // doc id = new user's uid (one referral per person)
 const REFERRAL_CODES_COLLECTION = "referralCodes"; // doc id = code → { uid, name }
+const ROUTE_ALERTS_COLLECTION = "routeAlerts"; // { uid, from, to, type, mode, lang, createdAt, expiresAt }
+const MAX_ROUTE_ALERTS = 5;
 const FCM_TOKENS_COLLECTION = "fcmTokens"; // doc id = uid → { tokens: [...] } (this person's phones)
 // Public Web Push key from Firebase Console → Project settings → Cloud Messaging → Web Push certificates.
 // Set it in Vercel as VITE_FCM_VAPID_KEY. Without it, notifications simply stay off.
 const FCM_VAPID_KEY = (import.meta.env && import.meta.env.VITE_FCM_VAPID_KEY) || "";
+
+// Dates (yyyy-mm-dd) from startDate for `weeks` weeks whose weekday (0 = Sunday) is in `days`.
+function repeatDates(startDate, days, weeks) {
+  const out = [];
+  const [y, m, d] = String(startDate || "").split("-").map(Number);
+  if (!y || !m || !d) return out;
+  for (let i = 0; i < 7 * weeks && out.length < 14; i++) {
+    const dt = new Date(y, m - 1, d + i);
+    if (days.includes(dt.getDay())) {
+      out.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`);
+    }
+  }
+  return out;
+}
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAY_LABELS = {
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  hi: ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"],
+};
 
 // Same uid always gives the same code, e.g. "MS7K2QPX". No confusing 0/O/1/I.
 const REFERRAL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -1733,6 +1788,7 @@ function MargshriApp() {
   const [rErrors, setRErrors] = useState({});
   const [filterTags, setFilterTags] = useState({ womenOnly: false, nonSmoker: false, ac: false, luggage: false });
   const [vErrors, setVErrors] = useState({});
+  const [repeat, setRepeat] = useState({ on: false, days: [1, 2, 3, 4, 5], weeks: 1 });
   const [vform, setVform] = useState({ type: "car", from: "", to: "", seats: "", date: "", clock: "", price: "", duration: "", vehicleName: "", vehicleNumber: "", instantBooking: false, tags: { womenOnly: false, nonSmoker: false, ac: false, luggage: false }, routeType: "direct", stops: [] });
   const [rform, setRform] = useState({ from: "", to: "", date: "", clock: "", seatsNeeded: 1, budget: "" });
   const [ownerFilter, setOwnerFilter] = useState({ from: "", to: "", day: "all" });
@@ -2477,8 +2533,62 @@ function MargshriApp() {
       } else if (perm === "denied") {
         showError(t("notifBlocked"));
       }
+      return perm;
     } catch {
       showError(t("notifBlocked"));
+      return "denied";
+    }
+  };
+
+  // ---- Route alerts: "tell me when a ride is posted on this route" ----
+  const [myAlerts, setMyAlerts] = useState([]);
+  useEffect(() => {
+    if (!user) { setMyAlerts([]); return; }
+    const unsub = onSnapshot(
+      query(collection(db, ROUTE_ALERTS_COLLECTION), where("uid", "==", user.uid)),
+      (snap) => setMyAlerts(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => !a.expiresAt || a.expiresAt > Date.now())),
+      () => {}
+    );
+    return () => unsub();
+  }, [user?.uid]);
+  const sameText = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  const findAlert = (from, to, type) => myAlerts.find((a) => sameText(a.from, from) && sameText(a.to, to) && a.type === type && a.mode === mode);
+  // quiet = used automatically after posting a ride request: no messages, no permission prompt
+  const createRouteAlert = async (from, to, type, quiet = false) => {
+    from = String(from || "").trim();
+    to = String(to || "").trim();
+    if (!from || !to) { if (!quiet) showError(t("alertNeedFromTo")); return; }
+    if (findAlert(from, to, type)) return;
+    if (myAlerts.length >= MAX_ROUTE_ALERTS) { if (!quiet) showError(t("alertMax")); return; }
+    let perm = notifPerm;
+    if (perm !== "granted") {
+      if (quiet) return;
+      if (!notifSupported) { showError(t("alertNeedsNotif")); return; }
+      perm = await enableNotifications();
+      if (perm !== "granted") return;
+    }
+    try {
+      await addDoc(collection(db, ROUTE_ALERTS_COLLECTION), {
+        uid: auth.currentUser.uid,
+        from: from.slice(0, 100),
+        to: to.slice(0, 100),
+        type,
+        mode,
+        lang,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+      });
+      if (!quiet) showSuccess(t("alertSaved"));
+    } catch {
+      if (!quiet) showError(t("errGenericSave"));
+    }
+  };
+  const removeRouteAlert = async (id) => {
+    try {
+      await deleteDoc(doc(db, ROUTE_ALERTS_COLLECTION, id));
+      showSuccess(t("alertRemoved"));
+    } catch {
+      showError(t("errGenericSave"));
     }
   };
   const notifLater = () => {
@@ -2638,6 +2748,14 @@ function MargshriApp() {
         setTimeout(() => document.getElementById("vf-" + first)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
         return;
       }
+      // One date, or every chosen weekday for 1–2 weeks (max 14 rides)
+      const dates = repeat.on
+        ? repeatDates(vform.date, repeat.days, repeat.weeks).filter((d) => new Date(`${d}T${vform.clock}`).getTime() >= Date.now() - 5 * 60 * 1000)
+        : [vform.date];
+      if (!dates.length) {
+        showError(t("errRepeatDays"));
+        return;
+      }
       const newVehicle = {
         owner: name,
         ownerId: user?.uid || null,
@@ -2660,12 +2778,30 @@ function MargshriApp() {
         routeType: vform.routeType,
         stops: vform.routeType === "multi" ? vform.stops.filter((s) => s.name.trim()).map((s) => ({ name: s.name.trim(), price: Number(s.price) || 0 })) : [],
       };
-      // Show it immediately — don't make the user wait for the network round-trip
-      setVehicles((prev) => [...prev, { id: "temp-" + Date.now(), ...newVehicle }]);
-      setVform({ type: "car", from: "", to: "", seats: "", date: "", clock: "", price: "", duration: "", vehicleName: "", vehicleNumber: "", instantBooking: false, tags: { womenOnly: false, nonSmoker: false, ac: false, luggage: false }, routeType: "direct", stops: [] });
-      addDoc(collection(db, VEHICLES_COLLECTION), newVehicle).catch(() => {
-        showError(t("errVehicleSave"));
+      const createdAt = Date.now();
+      const repeatGroup = dates.length > 1 ? `${user?.uid || "x"}-${createdAt}` : null;
+      const batch = writeBatch(db);
+      const rides = dates.map((d) => {
+        const ref = doc(collection(db, VEHICLES_COLLECTION));
+        const ride = {
+          ...newVehicle,
+          time: formatDateTime(d, vform.clock),
+          timestamp: new Date(`${d}T${vform.clock}`).getTime() || 0,
+          createdAt,
+          ...(repeatGroup ? { repeatGroup } : {}),
+        };
+        batch.set(ref, ride);
+        return { ref, ride };
       });
+      // Show them immediately — don't make the user wait for the network round-trip
+      setVehicles((prev) => [...prev, ...rides.map(({ ride }, i) => ({ id: "temp-" + createdAt + "-" + i, ...ride }))]);
+      setVform({ type: "car", from: "", to: "", seats: "", date: "", clock: "", price: "", duration: "", vehicleName: "", vehicleNumber: "", instantBooking: false, tags: { womenOnly: false, nonSmoker: false, ac: false, luggage: false }, routeType: "direct", stops: [] });
+      setRepeat((r) => ({ ...r, on: false }));
+      if (rides.length > 1) showSuccess(t("repeatPosted").replace("{n}", rides.length));
+      batch
+        .commit()
+        .then(() => notifyOther("vehicle_new", rides[0].ref.id)) // riders with a matching route alert
+        .catch(() => showError(t("errVehicleSave")));
     });
 
   const validateRiderForm = (f) => {
@@ -2710,6 +2846,8 @@ function MargshriApp() {
       addDoc(collection(db, RIDER_POSTS_COLLECTION), newPost).catch(() => {
         showError(t("errRequestSave"));
       });
+      // Also watch this route, so the rider hears about new rides even without an offer
+      createRouteAlert(newPost.from, newPost.to, newPost.type, true);
     });
 
   const startOffer = (post) => {
@@ -4406,6 +4544,22 @@ function MargshriApp() {
             </div>
           </div>
 
+          {myAlerts.length > 0 && (
+            <div className="mb-4">
+              <p style={{ color: COLORS.charcoal }} className="text-xs font-bold mb-1.5">🔔 {t("myAlerts")}</p>
+              <div className="flex flex-wrap gap-2">
+                {myAlerts.map((a) => (
+                  <span key={a.id} style={{ background: "#FDF1DE", color: COLORS.night, borderColor: "#F2D3A0" }} className="border rounded-full pl-3 pr-1 py-1 text-xs font-semibold inline-flex items-center gap-1">
+                    {a.from} → {a.to}
+                    <button type="button" aria-label="Remove alert" onClick={() => removeRouteAlert(a.id)} style={{ color: COLORS.muted }} className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white">
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center justify-between mb-4">
             <p style={{ color: COLORS.muted }} className="text-xs font-semibold">
               {filteredVehicles.length} {t("resultsCount")}
@@ -4429,6 +4583,21 @@ function MargshriApp() {
               <div style={{ borderColor: COLORS.line }} className="bg-white border shadow-sm rounded-2xl p-4 text-center mb-3">
                 <PackageSearch size={28} color={COLORS.line} className="mx-auto mb-2" />
                 <p style={{ color: COLORS.muted }} className="text-sm mb-3">{t("noVehiclesFound")}</p>
+                {search.from.trim() && search.to.trim() && (
+                  <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0" }} className="border rounded-xl p-3 mb-4 text-left">
+                    {findAlert(search.from, search.to, search.type) ? (
+                      <p style={{ color: "#1F6F63" }} className="text-sm font-semibold">{t("alertSet")}</p>
+                    ) : (
+                      <>
+                        <p style={{ color: COLORS.night }} className="text-sm font-bold mb-1">{t("alertTitle")}</p>
+                        <p style={{ color: "#5B3B05" }} className="text-xs mb-2">{search.from.trim()} → {search.to.trim()} · {t("alertExpiry")}</p>
+                        <button type="button" onClick={() => requireAuth(() => createRouteAlert(search.from, search.to, search.type))} style={{ background: COLORS.night, color: "white" }} className="text-sm font-bold px-4 py-2 rounded-lg">
+                          {t("alertBtn")}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
                 <p style={{ color: COLORS.charcoal }} className="text-sm font-bold mb-3">{t("postOwnRequestPrompt")}</p>
                 {(() => {
                   const field = (key, label, control, span) => (
@@ -4890,6 +5059,45 @@ function MargshriApp() {
               );
             })()}
             <p style={{ color: COLORS.muted }} className="text-[11px] -mt-2 mb-3">{t("durationHint")}</p>
+            <div style={{ borderColor: repeat.on ? COLORS.amber : COLORS.line, background: repeat.on ? "#FDF6EA" : "white" }} className="border rounded-xl p-3 mb-3">
+              <label style={{ color: COLORS.charcoal }} className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+                <input type="checkbox" checked={repeat.on} onChange={(e) => setRepeat({ ...repeat, on: e.target.checked })} className="w-4 h-4 accent-amber-500" />
+                🔁 {t("repeatLabel")}
+              </label>
+              <p style={{ color: COLORS.muted }} className="text-[11px] mt-1 ml-6">{t("repeatHint")}</p>
+              {repeat.on && (
+                <div className="mt-2 ml-6">
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {WEEKDAY_ORDER.map((d) => {
+                      const on = repeat.days.includes(d);
+                      return (
+                        <button key={d} type="button"
+                          onClick={() => setRepeat({ ...repeat, days: on ? repeat.days.filter((x) => x !== d) : [...repeat.days, d] })}
+                          style={on ? { background: COLORS.night, color: "white" } : { background: "#F3EFE6", color: COLORS.muted }}
+                          className="text-xs font-semibold px-2.5 py-1.5 rounded-lg min-w-[44px]">
+                          {WEEKDAY_LABELS[lang === "hi" ? "hi" : "en"][d]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2 mb-2">
+                    {[1, 2].map((w) => (
+                      <button key={w} type="button" onClick={() => setRepeat({ ...repeat, weeks: w })}
+                        style={repeat.weeks === w ? { background: COLORS.night, color: "white" } : { background: "#F3EFE6", color: COLORS.muted }}
+                        className="text-xs font-semibold px-3 py-1.5 rounded-lg">
+                        {t(w === 1 ? "repeatWeeks1" : "repeatWeeks2")}
+                      </button>
+                    ))}
+                  </div>
+                  {vform.date && (() => {
+                    const n = vform.clock
+                      ? repeatDates(vform.date, repeat.days, repeat.weeks).filter((d) => new Date(`${d}T${vform.clock}`).getTime() >= Date.now() - 5 * 60 * 1000).length
+                      : repeatDates(vform.date, repeat.days, repeat.weeks).length;
+                    return <p style={{ color: n ? "#1F6F63" : "#B23A2E" }} className="text-xs font-bold">{n ? t("repeatPreview").replace("{n}", n) : t("errRepeatDays")}</p>;
+                  })()}
+                </div>
+              )}
+            </div>
             <p style={{ color: COLORS.muted }} className="text-xs mb-3">{t("postingFor")} <b style={{ color: COLORS.charcoal }}>{mode === "local" ? t("local") : t("longDistance")}</b> {t("modeChangeNote")}</p>
 
             <p style={{ color: COLORS.charcoal }} className="text-xs font-semibold mb-1.5">{t("bookingTypeHeading")}</p>
