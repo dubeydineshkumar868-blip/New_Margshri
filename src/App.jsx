@@ -478,6 +478,7 @@ const TRANSLATIONS = {
     rsRoute: "Route",
     rsDrivers: "Drivers",
     rsRides: "Rides (seats)",
+    rsFare: "Avg fare/seat",
     rsRiders: "Open requests",
     rsBookings: "Bookings 30d",
     rsAction: "What to do",
@@ -994,6 +995,7 @@ const TRANSLATIONS = {
     rsRoute: "रूट",
     rsDrivers: "ड्राइवर",
     rsRides: "राइड्स (सीटें)",
+    rsFare: "औसत किराया/सीट",
     rsRiders: "खुली रिक्वेस्ट",
     rsBookings: "बुकिंग 30 दिन",
     rsAction: "क्या करें",
@@ -1078,11 +1080,12 @@ const routeArea = (place) => {
   if (!p) return "—";
   if (/gaur city|gnw|greater noida west|noida extension|noida extn|gaur chowk|ek murti|char murti|techzone|tech zone|bisrakh|gaur saundaryam|sector 1 greater noida west/.test(p)) return "Greater Noida West";
   const sec = p.match(/sec(?:tor)?\s*-?\s*(\d{1,3})\b/);
-  if (sec && !/gurgaon|gurugram|dwarka|rohini|faridabad/.test(p)) {
+  if (sec && !/gurgaon|gurugram|grugram|gurgram|dwarka|rohini|faridabad/.test(p)) {
     return sec[1] === "62" || sec[1] === "63" ? "Noida Sector 62/63" : `Noida Sector ${sec[1]}`; // next to each other
   }
-  if (/pari chowk|knowledge park|alpha|beta|gamma|greater noida/.test(p)) return "Greater Noida";
-  if (/gurgaon|gurugram|cyber city|udyog vihar/.test(p)) return "Gurugram";
+  if (/pari chowk|knowledge park|alpha|beta|gamma|greater noida|swarn nagri/.test(p)) return "Greater Noida";
+  if (/\b(delta|omicron|zeta|chi|phi|eta|mu|xu|pi|sigma|tau)\s*-?\s*\d/.test(p)) return "Greater Noida"; // Greater Noida sectors: Delta 1, Omicron 3…
+  if (/gurgaon|gurugram|grugram|gurgram|cyber city|udyog vihar/.test(p)) return "Gurugram";
   if (/ghaziabad|indirapuram|vaishali|crossing republik|crossings republik|raj nagar/.test(p)) return "Ghaziabad";
   if (/film city|botanical|noida city centre|noida city center|atta|great india/.test(p)) return "Noida (central)";
   if (/^noida\b/.test(p)) return "Noida";
@@ -2860,7 +2863,7 @@ function MargshriApp() {
     const row = (from, to) => {
       const a = routeArea(from), b = routeArea(to);
       const key = `${a} → ${b}`;
-      if (!rows[key]) rows[key] = { key, from: a, to: b, drivers: new Set(), rides: 0, seats: 0, riders: 0, bookings: 0 };
+      if (!rows[key]) rows[key] = { key, from: a, to: b, drivers: new Set(), fares: {}, rides: 0, seats: 0, riders: 0, bookings: 0 };
       return rows[key];
     };
     vehicles.forEach((v) => {
@@ -2869,6 +2872,8 @@ function MargshriApp() {
       r.rides++;
       r.seats += Number(v.seats) || 0;
       if (v.ownerId) r.drivers.add(v.ownerId);
+      const fare = Number(v.price);
+      if (fare > 0) r.fares[v.ownerId || v.id] = fare; // one fare per driver, so repeat rides don't tilt it
     });
     riderPosts.forEach((rp) => {
       if (rp.status !== "open") return;
@@ -2883,8 +2888,12 @@ function MargshriApp() {
     return Object.values(rows)
       .map((r) => {
         const drivers = r.drivers.size;
+        const fl = Object.values(r.fares);
+        const fareMin = fl.length ? Math.min(...fl) : 0;
+        const fareMax = fl.length ? Math.max(...fl) : 0;
+        const fareAvg = fl.length ? Math.round(fl.reduce((x, y) => x + y, 0) / fl.length) : 0;
         const signal = drivers > 0 && r.riders > 0 ? "match" : drivers > 0 ? "needRiders" : r.riders > 0 ? "needDrivers" : "quiet";
-        return { ...r, drivers, signal };
+        return { ...r, drivers, signal, fareMin, fareMax, fareAvg };
       })
       .filter((r) => r.rides || r.riders || r.bookings)
       .sort((a, b) => b.drivers + b.riders - (a.drivers + a.riders) || b.rides - a.rides);
@@ -6011,6 +6020,7 @@ function MargshriApp() {
                         <th className="py-1.5 pr-3 font-semibold">{t("rsRoute")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsDrivers")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsRides")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsFare")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsRiders")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsBookings")}</th>
                         <th className="py-1.5 pl-2 font-semibold">{t("rsAction")}</th>
@@ -6029,6 +6039,16 @@ function MargshriApp() {
                             <td style={{ color: COLORS.charcoal }} className="py-2 pr-3 font-semibold">{r.from} → {r.to}</td>
                             <td className="py-2 px-2 text-center font-bold">{r.drivers}</td>
                             <td className="py-2 px-2 text-center">{r.rides}<span style={{ color: COLORS.muted }}> ({r.seats})</span></td>
+                            <td className="py-2 px-2 text-center whitespace-nowrap">
+                              {r.fareAvg ? (
+                                <>
+                                  ₹{r.fareAvg}
+                                  {r.fareMin !== r.fareMax && <span style={{ color: COLORS.muted }}> (₹{r.fareMin}–{r.fareMax})</span>}
+                                </>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
                             <td className="py-2 px-2 text-center font-bold">{r.riders}</td>
                             <td className="py-2 px-2 text-center">{r.bookings}</td>
                             <td className="py-2 pl-2">
