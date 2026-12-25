@@ -472,6 +472,18 @@ const TRANSLATIONS = {
     noFeedbackAdmin: "No feedback yet.",
     usersTab: "Users",
     leadsTab: "Leads",
+    rsTitle: "Route summary",
+    rsHint: "Rides in the next 7 days, open rider requests and bookings of the last 30 days, grouped by area. No names or numbers, safe to screenshot.",
+    rsEmpty: "No upcoming rides or open requests yet.",
+    rsRoute: "Route",
+    rsDrivers: "Drivers",
+    rsRides: "Rides (seats)",
+    rsRiders: "Open requests",
+    rsBookings: "Bookings 30d",
+    rsAction: "What to do",
+    rsMatch: "Match them: call",
+    rsNeedRiders: "Needs riders: rider ad",
+    rsNeedDrivers: "Needs drivers",
     leadNewShort: "new",
     leadTotal: "Total leads",
     leadSt_new: "New",
@@ -976,6 +988,18 @@ const TRANSLATIONS = {
     noFeedbackAdmin: "अभी कोई फीडबैक नहीं है।",
     usersTab: "यूज़र्स",
     leadsTab: "लीड्स",
+    rsTitle: "रूट सारांश",
+    rsHint: "अगले 7 दिन की राइड्स, खुली राइडर रिक्वेस्ट और पिछले 30 दिन की बुकिंग, इलाक़े के हिसाब से। कोई नाम या नंबर नहीं, स्क्रीनशॉट सुरक्षित है।",
+    rsEmpty: "अभी कोई आने वाली राइड या खुली रिक्वेस्ट नहीं है।",
+    rsRoute: "रूट",
+    rsDrivers: "ड्राइवर",
+    rsRides: "राइड्स (सीटें)",
+    rsRiders: "खुली रिक्वेस्ट",
+    rsBookings: "बुकिंग 30 दिन",
+    rsAction: "क्या करें",
+    rsMatch: "मिलाएँ: कॉल करें",
+    rsNeedRiders: "राइडर चाहिए: राइडर ऐड",
+    rsNeedDrivers: "ड्राइवर चाहिए",
     leadNewShort: "नई",
     leadTotal: "कुल लीड्स",
     leadSt_new: "नई",
@@ -1048,6 +1072,22 @@ const REFERRALS_COLLECTION = "referrals"; // doc id = new user's uid (one referr
 const REFERRAL_CODES_COLLECTION = "referralCodes"; // doc id = code → { uid, name }
 const ROUTE_ALERTS_COLLECTION = "routeAlerts"; // { uid, from, to, type, mode, lang, createdAt, expiresAt }
 const MAX_ROUTE_ALERTS = 5;
+// Groups free-text places into areas, so "Gaur City 2", "GNW" and "Noida Extension" count as one.
+const routeArea = (place) => {
+  const p = String(place || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
+  if (!p) return "—";
+  if (/gaur city|gnw|greater noida west|noida extension|noida extn|gaur chowk|ek murti|char murti|techzone|tech zone|bisrakh|gaur saundaryam|sector 1 greater noida west/.test(p)) return "Greater Noida West";
+  const sec = p.match(/sec(?:tor)?\s*-?\s*(\d{1,3})\b/);
+  if (sec && !/gurgaon|gurugram|dwarka|rohini|faridabad/.test(p)) {
+    return sec[1] === "62" || sec[1] === "63" ? "Noida Sector 62/63" : `Noida Sector ${sec[1]}`; // next to each other
+  }
+  if (/pari chowk|knowledge park|alpha|beta|gamma|greater noida/.test(p)) return "Greater Noida";
+  if (/gurgaon|gurugram|cyber city|udyog vihar/.test(p)) return "Gurugram";
+  if (/ghaziabad|indirapuram|vaishali|crossing republik|crossings republik|raj nagar/.test(p)) return "Ghaziabad";
+  if (/film city|botanical|noida city centre|noida city center|atta|great india/.test(p)) return "Noida (central)";
+  if (/^noida\b/.test(p)) return "Noida";
+  return p.split(" ").slice(0, 2).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+};
 const LEADS_COLLECTION = "leads"; // Meta Lead Ads, saved by api/leads.mjs. Admin only.
 const LEAD_STATUSES = ["new", "messaged", "converted", "lost"];
 const LEAD_FOLLOWUP_MS = 2 * 24 * 60 * 60 * 1000; // remind admin after 2 days without progress
@@ -2809,6 +2849,46 @@ function MargshriApp() {
     if (l.status === "messaged") return now - (l.lastContactAt || l.updatedAt || now) > LEAD_FOLLOWUP_MS;
     return false;
   };
+
+  // ---------- Route summary (admin overview): no names or numbers, only counts ----------
+  const routeSummary = React.useMemo(() => {
+    if (!isAdminUser) return [];
+    const now = Date.now();
+    const week = now + 7 * 24 * 60 * 60 * 1000;
+    const monthAgo = now - 30 * 24 * 60 * 60 * 1000;
+    const rows = {};
+    const row = (from, to) => {
+      const a = routeArea(from), b = routeArea(to);
+      const key = `${a} → ${b}`;
+      if (!rows[key]) rows[key] = { key, from: a, to: b, drivers: new Set(), rides: 0, seats: 0, riders: 0, bookings: 0 };
+      return rows[key];
+    };
+    vehicles.forEach((v) => {
+      if (!v.timestamp || v.timestamp < now || v.timestamp > week) return;
+      const r = row(v.from, v.to);
+      r.rides++;
+      r.seats += Number(v.seats) || 0;
+      if (v.ownerId) r.drivers.add(v.ownerId);
+    });
+    riderPosts.forEach((rp) => {
+      if (rp.status !== "open") return;
+      if (rp.timestamp && rp.timestamp < now - 12 * 60 * 60 * 1000) return;
+      row(rp.from, rp.to).riders++;
+    });
+    requests.forEach((rq) => {
+      if (rq.status === "rejected" || rq.status === "cancelled") return;
+      if ((rq.createdAt || rq.rideTimestamp || 0) < monthAgo) return;
+      row(rq.from, rq.to).bookings++;
+    });
+    return Object.values(rows)
+      .map((r) => {
+        const drivers = r.drivers.size;
+        const signal = drivers > 0 && r.riders > 0 ? "match" : drivers > 0 ? "needRiders" : r.riders > 0 ? "needDrivers" : "quiet";
+        return { ...r, drivers, signal };
+      })
+      .filter((r) => r.rides || r.riders || r.bookings)
+      .sort((a, b) => b.drivers + b.riders - (a.drivers + a.riders) || b.rides - a.rides);
+  }, [isAdminUser, vehicles, riderPosts, requests]);
 
   const NotifBanner = () =>
     showNotifBanner ? (
@@ -5914,6 +5994,53 @@ function MargshriApp() {
                   <p style={{ color: COLORS.muted }} className="text-xs mt-1">{s.label}</p>
                 </div>
               ))}
+            </div>
+          )}
+
+          {adminTab === "overview" && (
+            <div style={{ borderColor: COLORS.line }} className="bg-white border shadow-sm rounded-xl p-4 mt-4">
+              <p style={{ color: COLORS.night }} className="text-sm font-bold">{t("rsTitle")}</p>
+              <p style={{ color: COLORS.muted }} className="text-[11px] mb-3">{t("rsHint")}</p>
+              {routeSummary.length === 0 ? (
+                <p style={{ color: COLORS.muted }} className="text-sm">{t("rsEmpty")}</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr style={{ color: COLORS.muted }} className="text-left">
+                        <th className="py-1.5 pr-3 font-semibold">{t("rsRoute")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsDrivers")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsRides")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsRiders")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsBookings")}</th>
+                        <th className="py-1.5 pl-2 font-semibold">{t("rsAction")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {routeSummary.slice(0, 20).map((r) => {
+                        const sig = {
+                          match: { bg: "#E3F3EF", fg: COLORS.teal, label: t("rsMatch") },
+                          needRiders: { bg: "#FDF1DE", fg: "#8A5A0B", label: t("rsNeedRiders") },
+                          needDrivers: { bg: "#FBE9E7", fg: COLORS.coral, label: t("rsNeedDrivers") },
+                          quiet: { bg: "#F3EFE6", fg: COLORS.muted, label: "—" },
+                        }[r.signal];
+                        return (
+                          <tr key={r.key} style={{ borderColor: COLORS.line }} className="border-t">
+                            <td style={{ color: COLORS.charcoal }} className="py-2 pr-3 font-semibold">{r.from} → {r.to}</td>
+                            <td className="py-2 px-2 text-center font-bold">{r.drivers}</td>
+                            <td className="py-2 px-2 text-center">{r.rides}<span style={{ color: COLORS.muted }}> ({r.seats})</span></td>
+                            <td className="py-2 px-2 text-center font-bold">{r.riders}</td>
+                            <td className="py-2 px-2 text-center">{r.bookings}</td>
+                            <td className="py-2 pl-2">
+                              <span style={{ background: sig.bg, color: sig.fg }} className="text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap">{sig.label}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
