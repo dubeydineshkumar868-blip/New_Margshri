@@ -471,6 +471,34 @@ const TRANSLATIONS = {
     feedbackTab: "Feedback",
     noFeedbackAdmin: "No feedback yet.",
     usersTab: "Users",
+    leadsTab: "Leads",
+    leadNewShort: "new",
+    leadTotal: "Total leads",
+    leadSt_new: "New",
+    leadSt_messaged: "Messaged",
+    leadSt_converted: "Joined app",
+    leadSt_lost: "Not interested",
+    leadTodo: "To do",
+    leadAll: "All",
+    leadSyncBtn: "Sync from Meta",
+    leadCheckBtn: "Check connection",
+    leadConnectBtn: "Connect Page",
+    leadLastSync: "Last sync",
+    leadSyncDone: "Sync done: {forms} form(s), {found} lead(s) found, {added} new.",
+    leadConnected: "✅ Page is connected. New leads will arrive automatically.",
+    leadNotConnected: "❌ Page is not connected yet. Tap Connect Page.",
+    leadDueBanner: "{n} lead(s) need a follow-up today.",
+    leadNone: "No leads yet. Tap Sync from Meta once setup is done.",
+    leadNoneHere: "Nothing in this list.",
+    leadRider: "Needs ride",
+    leadDriver: "Has vehicle",
+    leadJoined: "On the app",
+    leadWaFirst: "WhatsApp: first message",
+    leadWaReminder: "WhatsApp: reminder",
+    leadNotePh: "Note (e.g. called, will post on Monday)",
+    leadNoPhone: "This lead has no valid phone number.",
+    leadSaveFailed: "Could not save. Please try again.",
+    leadPrivacyNote: "These numbers are only for the Margshri team to contact the person, as promised in the form. Do not share them or post screenshots.",
     home: "Home",
     totalUsers: "Total Users",
     noUsersAdmin: "No users yet.",
@@ -947,6 +975,34 @@ const TRANSLATIONS = {
     feedbackTab: "फीडबैक",
     noFeedbackAdmin: "अभी कोई फीडबैक नहीं है।",
     usersTab: "यूज़र्स",
+    leadsTab: "लीड्स",
+    leadNewShort: "नई",
+    leadTotal: "कुल लीड्स",
+    leadSt_new: "नई",
+    leadSt_messaged: "मैसेज भेजा",
+    leadSt_converted: "ऐप से जुड़े",
+    leadSt_lost: "रुचि नहीं",
+    leadTodo: "आज का काम",
+    leadAll: "सभी",
+    leadSyncBtn: "Meta से लाएँ",
+    leadCheckBtn: "कनेक्शन जाँचें",
+    leadConnectBtn: "पेज कनेक्ट करें",
+    leadLastSync: "आख़िरी सिंक",
+    leadSyncDone: "सिंक पूरा: {forms} फ़ॉर्म, {found} लीड मिलीं, {added} नई।",
+    leadConnected: "✅ पेज कनेक्ट है। नई लीड्स अपने आप आएँगी।",
+    leadNotConnected: "❌ पेज अभी कनेक्ट नहीं है। 'पेज कनेक्ट करें' दबाएँ।",
+    leadDueBanner: "{n} लीड को आज फ़ॉलो-अप करना है।",
+    leadNone: "अभी कोई लीड नहीं। सेटअप के बाद 'Meta से लाएँ' दबाएँ।",
+    leadNoneHere: "इस सूची में कुछ नहीं है।",
+    leadRider: "राइड चाहिए",
+    leadDriver: "गाड़ी है",
+    leadJoined: "ऐप पर है",
+    leadWaFirst: "WhatsApp: पहला मैसेज",
+    leadWaReminder: "WhatsApp: रिमाइंडर",
+    leadNotePh: "नोट (जैसे: कॉल किया, सोमवार को पोस्ट करेंगे)",
+    leadNoPhone: "इस लीड का फ़ोन नंबर सही नहीं है।",
+    leadSaveFailed: "सेव नहीं हुआ। फिर से कोशिश करें।",
+    leadPrivacyNote: "ये नंबर सिर्फ़ Margshri टीम के संपर्क के लिए हैं, जैसा फ़ॉर्म में वादा किया है। इन्हें किसी से शेयर न करें, स्क्रीनशॉट न डालें।",
     home: "होम",
     totalUsers: "कुल यूज़र्स",
     noUsersAdmin: "अभी कोई यूज़र नहीं है।",
@@ -992,6 +1048,38 @@ const REFERRALS_COLLECTION = "referrals"; // doc id = new user's uid (one referr
 const REFERRAL_CODES_COLLECTION = "referralCodes"; // doc id = code → { uid, name }
 const ROUTE_ALERTS_COLLECTION = "routeAlerts"; // { uid, from, to, type, mode, lang, createdAt, expiresAt }
 const MAX_ROUTE_ALERTS = 5;
+const LEADS_COLLECTION = "leads"; // Meta Lead Ads, saved by api/leads.mjs. Admin only.
+const LEAD_STATUSES = ["new", "messaged", "converted", "lost"];
+const LEAD_FOLLOWUP_MS = 2 * 24 * 60 * 60 * 1000; // remind admin after 2 days without progress
+const leadDigits10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+const leadRoute = (lead) => {
+  const entries = Object.entries(lead.answers || {});
+  const hit = entries.find(([k]) => /route|रूट/i.test(k)) || entries.find(([, v]) => /\bse\b|→/i.test(v));
+  const v = hit ? String(hit[1]) : "";
+  return v && !/koi aur/i.test(v) ? v : "";
+};
+const leadFirstName = (lead) => (String(lead.name || "").trim().split(/\s+/)[0] || "").slice(0, 30);
+// WhatsApp texts the admin sends to leads. Hinglish, because that is how the ad and form talk.
+const leadMessage = (lead, kind) => {
+  const name = leadFirstName(lead);
+  const hi = name ? `Namaste ${name} ji 🙏` : "Namaste 🙏";
+  const route = leadRoute(lead);
+  if (kind === "reminder") {
+    return `${hi} Margshri se ek chhota sa reminder. Ride post ya book karne mein koi dikkat aa rahi ho to bataiye, main madad kar dunga. 👉 margshri.in`;
+  }
+  if (lead.type === "rider") {
+    return `${hi} Main Margshri se bol raha hoon. Aapne ride ke liye form bhara tha, shukriya!\n\nmargshri.in/ride par apna route${route ? ` (${route})` : ""} daal kar ride dhundh sakte hain. Abhi ride na mile to "Notify me" daba dijiye, us route par gaadi aate hi phone par alert aa jayega.\n\nFree hai, koi commission nahi. Koi sawaal ho to yahin reply kijiye.`;
+  }
+  return `${hi} Main Margshri se bol raha hoon. Aapne hamare ad par form bhara tha, shukriya!\n\nAap roz ${route || "apne route par"} jaate hain to apni khaali seat margshri.in/drive par 2 minute mein post kar dijiye. Petrol ka kharcha share ho jayega.\n\nFree hai, koi commission nahi. Koi sawaal ho to yahin reply kijiye.`;
+};
+// Meta Pixel: tells Meta which ad visitors actually signed up / posted, so ads find more such people.
+// Turned on only when VITE_META_PIXEL_ID is set in Vercel. Pixel ID is not a secret.
+const META_PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || "";
+const metaTrack = (event, params = {}, custom = false) => {
+  try {
+    if (window.fbq) window.fbq(custom ? "trackCustom" : "track", event, params);
+  } catch {}
+};
 const FCM_TOKENS_COLLECTION = "fcmTokens"; // doc id = uid → { tokens: [...] } (this person's phones)
 // Public Web Push key from Firebase Console → Project settings → Cloud Messaging → Web Push certificates.
 // Set it in Vercel as VITE_FCM_VAPID_KEY. Without it, notifications simply stay off.
@@ -1757,6 +1845,11 @@ function MargshriApp() {
   };
   const [feedbackText, setFeedbackText] = useState("");
   const [adminTab, setAdminTab] = useState("overview");
+  const [leads, setLeads] = useState([]);
+  const [leadMeta, setLeadMeta] = useState(null);
+  const [leadFilter, setLeadFilter] = useState("todo");
+  const [leadBusy, setLeadBusy] = useState("");
+  const [leadInfo, setLeadInfo] = useState("");
   const [activeReport, setActiveReport] = useState(null); // { requestId, aboutName }
   const [reportText, setReportText] = useState("");
   const [blockEmailInput, setBlockEmailInput] = useState("");
@@ -1845,7 +1938,10 @@ function MargshriApp() {
             photoURL: u.photoURL || null,
             lastLogin: Date.now(),
           };
-          if (!snap.exists()) data.createdAt = Date.now();
+          if (!snap.exists()) {
+            data.createdAt = Date.now();
+            metaTrack("CompleteRegistration", { content_name: "google_login" });
+          }
           setUserCreatedAt(snap.exists() ? snap.data().createdAt || 0 : data.createdAt);
           await setDoc(ref, data, { merge: true });
         } catch {
@@ -2192,9 +2288,21 @@ function MargshriApp() {
       },
       () => {}
     );
+    const unsubLeads = onSnapshot(
+      collection(db, LEADS_COLLECTION),
+      (snap) => setLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {}
+    );
+    const unsubLeadMeta = onSnapshot(
+      doc(db, "leadsMeta", "sync"),
+      (snap) => setLeadMeta(snap.exists() ? snap.data() : null),
+      () => {}
+    );
     return () => {
       unsub();
       unsubProfiles();
+      unsubLeads();
+      unsubLeadMeta();
     };
   }, [user]);
 
@@ -2211,6 +2319,30 @@ function MargshriApp() {
     script.setAttribute("data-adsbygoogle-id", "true");
     document.head.appendChild(script);
   }, [appSettings.adsenseClientId]);
+
+  // Meta Pixel loader (only on the live site, only if the Pixel ID is set)
+  useEffect(() => {
+    if (!META_PIXEL_ID || typeof window === "undefined" || window.fbq) return;
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") return;
+    const n = (window.fbq = function () {
+      n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+    });
+    if (!window._fbq) window._fbq = n;
+    n.push = n;
+    n.loaded = true;
+    n.version = "2.0";
+    n.queue = [];
+    const sc = document.createElement("script");
+    sc.async = true;
+    sc.src = "https://connect.facebook.net/en_US/fbevents.js";
+    document.head.appendChild(sc);
+    window.fbq("init", META_PIXEL_ID);
+  }, []);
+  // One PageView per screen, so /ride and /drive visits are counted separately
+  useEffect(() => {
+    metaTrack("PageView");
+  }, [screen]);
 
   // Vercel Web Analytics (free): counts visitors on the live site. Must also be
   // switched on once in Vercel → Project → Analytics → Enable.
@@ -2616,6 +2748,68 @@ function MargshriApp() {
       }).catch(() => {});
     } catch {}
   };
+  // ---------- Leads (admin) ----------
+  // Phone number (last 10 digits) → uid of an app user, to spot leads who already joined.
+  const phoneToUid = React.useMemo(() => {
+    const m = {};
+    Object.entries(allProfiles).forEach(([uid, p]) => {
+      const d = leadDigits10(p?.phone);
+      if (d.length === 10) m[d] = uid;
+    });
+    return m;
+  }, [allProfiles]);
+  const isAdminUser = !!(user && ADMIN_EMAILS.includes(user.email));
+  // A lead whose phone matches an app user has joined: mark converted automatically.
+  useEffect(() => {
+    if (!isAdminUser) return;
+    leads.forEach((l) => {
+      const uid = phoneToUid[l.phone10 || leadDigits10(l.phone)];
+      if (uid && l.status !== "converted" && l.status !== "lost" && !l.autoConverted) {
+        updateDoc(doc(db, LEADS_COLLECTION, l.id), { status: "converted", convertedUid: uid, autoConverted: true, updatedAt: Date.now() }).catch(() => {});
+      }
+    });
+  }, [leads, phoneToUid, isAdminUser]);
+  const updateLead = async (lead, changes) => {
+    try {
+      await updateDoc(doc(db, LEADS_COLLECTION, lead.id), { ...changes, updatedAt: Date.now() });
+    } catch {
+      showError(t("leadSaveFailed"));
+    }
+  };
+  const openLeadWhatsApp = (lead, kind) => {
+    const d = leadDigits10(lead.phone);
+    if (d.length !== 10) return showError(t("leadNoPhone"));
+    window.open(`https://wa.me/91${d}?text=${encodeURIComponent(leadMessage(lead, kind))}`, "_blank", "noopener");
+    updateLead(lead, {
+      status: lead.status === "new" ? "messaged" : lead.status,
+      contactCount: (lead.contactCount || 0) + 1,
+      lastContactAt: Date.now(),
+    });
+  };
+  const leadApi = async (action) => {
+    if (!auth.currentUser || leadBusy) return;
+    setLeadBusy(action);
+    setLeadInfo("");
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const r = await fetch(`/api/leads?action=${action}`, { method: "POST", headers: { Authorization: `Bearer ${idToken}` } });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || `Error ${r.status}`);
+      if (action === "sync") setLeadInfo(t("leadSyncDone").replace("{found}", data.found).replace("{added}", data.added).replace("{forms}", data.forms));
+      else setLeadInfo(data.connected ? t("leadConnected") : t("leadNotConnected"));
+    } catch (e) {
+      setLeadInfo(`⚠️ ${e.message}`);
+    } finally {
+      setLeadBusy("");
+    }
+  };
+  const leadNeedsFollowUp = (l) => {
+    const now = Date.now();
+    if (l.status === "new") return now - (l.createdAt || l.receivedAt || now) > 24 * 60 * 60 * 1000;
+    if (l.status === "messaged") return now - (l.lastContactAt || l.updatedAt || now) > LEAD_FOLLOWUP_MS;
+    return false;
+  };
+
   const NotifBanner = () =>
     showNotifBanner ? (
       <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0" }} className="border rounded-2xl p-3 mb-4 flex items-start gap-3">
@@ -2676,7 +2870,10 @@ function MargshriApp() {
       };
       setRequests((prev) => [...prev, { id: "temp-" + Date.now(), ...newReq }]);
       addDoc(collection(db, REQUESTS_COLLECTION), newReq)
-        .then((ref) => notifyOther("request_new", ref.id))
+        .then((ref) => {
+          notifyOther("request_new", ref.id);
+          metaTrack("BookSeat", {}, true);
+        })
         .catch(() => {
           showError(t("errRequestSave"));
         });
@@ -2800,7 +2997,10 @@ function MargshriApp() {
       if (rides.length > 1) showSuccess(t("repeatPosted").replace("{n}", rides.length));
       batch
         .commit()
-        .then(() => notifyOther("vehicle_new", rides[0].ref.id)) // riders with a matching route alert
+        .then(() => {
+          notifyOther("vehicle_new", rides[0].ref.id); // riders with a matching route alert
+          metaTrack("PostRide", { rides: rides.length, vehicle: rides[0].ride.type }, true);
+        })
         .catch(() => showError(t("errVehicleSave")));
     });
 
@@ -2843,9 +3043,11 @@ function MargshriApp() {
       };
       setRiderPosts((prev) => [...prev, { id: "temp-" + Date.now(), ...newPost }]);
       setRform({ from: "", to: "", date: "", clock: "", seatsNeeded: 1, budget: "" });
-      addDoc(collection(db, RIDER_POSTS_COLLECTION), newPost).catch(() => {
-        showError(t("errRequestSave"));
-      });
+      addDoc(collection(db, RIDER_POSTS_COLLECTION), newPost)
+        .then(() => metaTrack("PostRideRequest", {}, true))
+        .catch(() => {
+          showError(t("errRequestSave"));
+        });
       // Also watch this route, so the rider hears about new rides even without an offer
       createRouteAlert(newPost.from, newPost.to, newPost.type, true);
     });
@@ -5537,7 +5739,7 @@ function MargshriApp() {
         <div className="p-4 sm:p-6 max-w-2xl mx-auto">
           <button onClick={() => setScreen("landing")} style={{ color: COLORS.muted }} className="text-sm mb-4">{t("goBack")}</button>
           <h2 style={{ color: COLORS.night }} className="text-xl font-bold mb-1">Privacy Policy</h2>
-          <p style={{ color: COLORS.muted }} className="text-xs mb-6">Last updated: September 2026</p>
+          <p style={{ color: COLORS.muted }} className="text-xs mb-6">Last updated: December 2026</p>
 
           <div style={{ color: COLORS.charcoal }} className="text-sm space-y-4 leading-relaxed">
             <p>
@@ -5581,6 +5783,11 @@ function MargshriApp() {
               <li>You can cancel a booking you made.</li>
               <li>To request full deletion of your account and associated data, email the admin (see Contact below) from the same email you used to log in.</li>
             </ul>
+
+            <h3 style={{ color: COLORS.night }} className="font-bold text-base mt-5">Ads and measurement</h3>
+            <p>
+              We advertise on Facebook and Instagram. If you fill a Margshri form inside a Meta ad, we receive the name, phone number and answers you give there, and use them only to contact you about Margshri. We do not sell or share them. This website may use the Meta Pixel, which tells Meta when someone who saw our ad visits, signs in or posts a ride, so we can measure our ads. You can control ad tracking in your Facebook/Instagram ad settings and your browser settings. To delete your lead details, email us.
+            </p>
 
             <h3 style={{ color: COLORS.night }} className="font-bold text-base mt-5">Children</h3>
             <p>This app is not intended for anyone under 18 without a parent or guardian's involvement.</p>
@@ -5677,6 +5884,7 @@ function MargshriApp() {
               { key: "blocked", label: `${t("blockedTab")} (${blockedUsers.length})` },
               { key: "feedback", label: `${t("feedbackTab")} (${appFeedback.length})` },
               { key: "users", label: `${t("usersTab")} (${allUsers.length})` },
+              { key: "leads", label: `${t("leadsTab")} (${leads.filter((l) => l.status === "new").length} ${t("leadNewShort")})` },
               { key: "settings", label: t("settingsTab") },
             ].map((tab) => (
               <button
@@ -5966,6 +6174,138 @@ function MargshriApp() {
                 ))}
             </div>
           )}
+
+          {adminTab === "leads" && (() => {
+            const counts = LEAD_STATUSES.reduce((a, st) => ({ ...a, [st]: leads.filter((l) => l.status === st).length }), {});
+            const due = leads.filter(leadNeedsFollowUp);
+            const shown = leads
+              .filter((l) => (leadFilter === "todo" ? leadNeedsFollowUp(l) || l.status === "new" : leadFilter === "all" ? true : l.status === leadFilter))
+              .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            const statusColor = { new: COLORS.amber, messaged: "#3B6FB6", converted: COLORS.teal, lost: COLORS.muted };
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {[
+                    { label: t("leadTotal"), value: leads.length },
+                    ...LEAD_STATUSES.map((st) => ({ label: t(`leadSt_${st}`), value: counts[st] })),
+                  ].map((s, i) => (
+                    <div key={i} style={{ borderColor: COLORS.line }} className="bg-white border rounded-xl p-3 text-center">
+                      <p style={{ color: COLORS.night }} className="text-xl font-bold">{s.value}</p>
+                      <p style={{ color: COLORS.muted }} className="text-[11px]">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ borderColor: COLORS.line }} className="bg-white border rounded-xl p-3 flex flex-wrap items-center gap-2">
+                  <button onClick={() => leadApi("sync")} disabled={!!leadBusy} style={{ background: COLORS.night }} className="text-white text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-60">
+                    {leadBusy === "sync" ? "…" : `↻ ${t("leadSyncBtn")}`}
+                  </button>
+                  <button onClick={() => leadApi("status")} disabled={!!leadBusy} style={{ background: "#F3EFE6", color: COLORS.night }} className="text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-60">
+                    {leadBusy === "status" ? "…" : t("leadCheckBtn")}
+                  </button>
+                  <button onClick={() => leadApi("subscribe")} disabled={!!leadBusy} style={{ background: "#F3EFE6", color: COLORS.night }} className="text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-60">
+                    {leadBusy === "subscribe" ? "…" : t("leadConnectBtn")}
+                  </button>
+                  <span style={{ color: COLORS.muted }} className="text-[11px]">
+                    {t("leadLastSync")}: {leadMeta?.lastSyncAt ? new Date(leadMeta.lastSyncAt).toLocaleString("en-IN") : "—"}
+                  </span>
+                  {leadInfo && <p style={{ color: COLORS.charcoal }} className="text-xs w-full">{leadInfo}</p>}
+                </div>
+
+                {due.length > 0 && (
+                  <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0", color: "#5B3B05" }} className="border rounded-xl px-3 py-2 text-xs font-semibold">
+                    ⏰ {t("leadDueBanner").replace("{n}", due.length)}
+                  </div>
+                )}
+
+                <div className="flex gap-2 flex-wrap">
+                  {["todo", "all", ...LEAD_STATUSES].map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setLeadFilter(f)}
+                      style={leadFilter === f ? { background: COLORS.night, color: "white" } : { background: "#F3EFE6", color: COLORS.muted }}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg"
+                    >
+                      {f === "todo" ? t("leadTodo") : f === "all" ? t("leadAll") : t(`leadSt_${f}`)}
+                    </button>
+                  ))}
+                </div>
+
+                {shown.length === 0 && <p style={{ color: COLORS.muted }} className="text-sm">{leads.length === 0 ? t("leadNone") : t("leadNoneHere")}</p>}
+
+                {shown.map((l) => {
+                  const joinedUid = phoneToUid[l.phone10 || leadDigits10(l.phone)];
+                  return (
+                    <div key={l.id} style={{ borderColor: leadNeedsFollowUp(l) ? "#F2D3A0" : COLORS.line }} className="bg-white border shadow-sm rounded-xl p-3">
+                      <div className="flex items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p style={{ color: COLORS.charcoal }} className="text-sm font-semibold">
+                            {l.name || "—"}{" "}
+                            <span style={{ background: l.type === "rider" ? "#E6F0FA" : l.type === "driver" ? "#FDF1DE" : "#F3EFE6", color: COLORS.night }} className="text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">
+                              {l.type === "rider" ? `🧍 ${t("leadRider")}` : l.type === "driver" ? `🚗 ${t("leadDriver")}` : "?"}
+                            </span>
+                            {joinedUid && <span style={{ color: COLORS.teal }} className="text-[10px] font-bold ml-1">✅ {t("leadJoined")}</span>}
+                          </p>
+                          {l.phone && (
+                            <a href={`tel:${l.phone}`} style={{ color: COLORS.teal }} className="text-xs font-bold inline-block mt-0.5">📞 {l.phone}</a>
+                          )}
+                          <p style={{ color: COLORS.muted }} className="text-[10px] mt-0.5">
+                            {l.createdAt ? new Date(l.createdAt).toLocaleString("en-IN") : ""}
+                            {l.adName ? ` · ${l.adName}` : ""}
+                            {l.contactCount ? ` · 💬 ${l.contactCount}× (${new Date(l.lastContactAt || 0).toLocaleDateString("en-IN")})` : ""}
+                          </p>
+                        </div>
+                        <select
+                          value={l.status || "new"}
+                          onChange={(e) => updateLead(l, { status: e.target.value })}
+                          style={{ color: statusColor[l.status] || COLORS.night, borderColor: COLORS.line }}
+                          className="text-xs font-bold border rounded-lg px-1.5 py-1 bg-white shrink-0"
+                        >
+                          {LEAD_STATUSES.map((st) => (
+                            <option key={st} value={st}>{t(`leadSt_${st}`)}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {Object.keys(l.answers || {}).length > 0 && (
+                        <div style={{ background: "#FAF6EF" }} className="rounded-lg px-2.5 py-1.5 mt-2 space-y-0.5">
+                          {Object.entries(l.answers).map(([q, a]) => (
+                            <p key={q} className="text-[11px]">
+                              <span style={{ color: COLORS.muted }}>{q}: </span>
+                              <span style={{ color: COLORS.charcoal }} className="font-semibold">{a}</span>
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        <button onClick={() => openLeadWhatsApp(l, "first")} style={{ background: "#25D366" }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                          💬 {t("leadWaFirst")}
+                        </button>
+                        <button onClick={() => openLeadWhatsApp(l, "reminder")} style={{ background: "#E8F8EE", color: "#137A3E" }} className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                          🔁 {t("leadWaReminder")}
+                        </button>
+                      </div>
+
+                      <textarea
+                        key={`${l.id}-${l.note || ""}`}
+                        defaultValue={l.note || ""}
+                        onBlur={(e) => {
+                          const v = e.target.value.slice(0, 500);
+                          if (v !== (l.note || "")) updateLead(l, { note: v });
+                        }}
+                        placeholder={t("leadNotePh")}
+                        rows={1}
+                        style={{ borderColor: COLORS.line }}
+                        className="w-full text-xs border rounded-lg px-2 py-1.5 mt-2"
+                      />
+                    </div>
+                  );
+                })}
+                <p style={{ color: COLORS.muted }} className="text-[10px]">{t("leadPrivacyNote")}</p>
+              </div>
+            );
+          })()}
 
           {adminTab === "settings" && settingsDraft && (
             <div className="space-y-5 max-w-lg">
