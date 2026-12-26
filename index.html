@@ -13,6 +13,25 @@
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
     <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
+    <link rel="preconnect" href="https://connect.facebook.net" crossorigin />
+
+    <!-- Meta Pixel: starts as soon as the page opens (not after the whole app has loaded),
+         so visitors from Facebook/Instagram ads are counted even on slow phones.
+         The Pixel ID is not a secret. -->
+    <script>
+      (function () {
+        var h = location.hostname;
+        if (h === "localhost" || h === "127.0.0.1") return;
+        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+        document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1799576637777556');
+        fbq('track', 'PageView');
+        window.__mgPixelEarly = true;
+      })();
+    </script>
 
     <!-- Google AdSense site verification -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5376508336690730" crossorigin="anonymous" data-adsbygoogle-id="true"></script>
