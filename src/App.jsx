@@ -472,6 +472,12 @@ const TRANSLATIONS = {
     noFeedbackAdmin: "No feedback yet.",
     usersTab: "Users",
     leadsTab: "Leads",
+    errFareLocal: "Margshri is for sharing petrol cost. For a city ride keep it at ₹{max} per seat or less.",
+    errFareOut: "Keep the fare at ₹{max} per seat or less. Margshri is for sharing travel cost, not for profit.",
+    leadCallFirst: "Call first",
+    leadWaToday: "WhatsApp sent today: {n}/{max}.",
+    leadWaTip: "Call first and send WhatsApp only to people who agree. Sending too many in a day gets your number blocked.",
+    leadWaLimit: "You have messaged {n} new people today. Stop for today so WhatsApp doesn't block your number. Call instead, or continue tomorrow.",
     rsTitle: "Route summary",
     rsHint: "Rides in the next 7 days, open rider requests and bookings of the last 30 days, grouped by area. No names or numbers, safe to screenshot.",
     rsEmpty: "No upcoming rides or open requests yet.",
@@ -989,6 +995,12 @@ const TRANSLATIONS = {
     noFeedbackAdmin: "अभी कोई फीडबैक नहीं है।",
     usersTab: "यूज़र्स",
     leadsTab: "लीड्स",
+    errFareLocal: "Margshri पेट्रोल का ख़र्च बाँटने के लिए है। शहर की राइड में किराया ₹{max} प्रति सीट या उससे कम रखें।",
+    errFareOut: "किराया ₹{max} प्रति सीट या उससे कम रखें। Margshri सफ़र का ख़र्च बाँटने के लिए है, कमाई के लिए नहीं।",
+    leadCallFirst: "पहले कॉल",
+    leadWaToday: "आज भेजे WhatsApp: {n}/{max}।",
+    leadWaTip: "पहले कॉल करें, जो हाँ कहें सिर्फ़ उन्हें WhatsApp भेजें। एक दिन में बहुत ज़्यादा भेजने पर नंबर ब्लॉक हो जाता है।",
+    leadWaLimit: "आज {n} नए लोगों को मैसेज भेज चुके हैं। आज के लिए रुकिए ताकि WhatsApp नंबर ब्लॉक न करे। कॉल करें या कल भेजें।",
     rsTitle: "रूट सारांश",
     rsHint: "अगले 7 दिन की राइड्स, खुली राइडर रिक्वेस्ट और पिछले 30 दिन की बुकिंग, इलाक़े के हिसाब से। कोई नाम या नंबर नहीं, स्क्रीनशॉट सुरक्षित है।",
     rsEmpty: "अभी कोई आने वाली राइड या खुली रिक्वेस्ट नहीं है।",
@@ -1091,6 +1103,11 @@ const routeArea = (place) => {
   if (/^noida\b/.test(p)) return "Noida";
   return p.split(" ").slice(0, 2).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 };
+// Fare caps: Margshri is cost-sharing, not a taxi. A city ride's petrol share rarely passes ₹150/seat.
+const MAX_FARE_LOCAL = 150;
+const MAX_FARE_OUTSTATION = 2500;
+// WhatsApp limits a number that messages many strangers in one day. Stay well below it.
+const LEAD_WA_DAILY_LIMIT = 15;
 const LEADS_COLLECTION = "leads"; // Meta Lead Ads, saved by api/leads.mjs. Admin only.
 const LEAD_STATUSES = ["new", "messaged", "converted", "lost"];
 const LEAD_FOLLOWUP_MS = 2 * 24 * 60 * 60 * 1000; // remind admin after 2 days without progress
@@ -2819,9 +2836,14 @@ function MargshriApp() {
       showError(t("leadSaveFailed"));
     }
   };
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const waSentToday = leads.filter((l) => (l.lastContactAt || 0) >= startOfToday).length;
   const openLeadWhatsApp = (lead, kind) => {
     const d = leadDigits10(lead.phone);
     if (d.length !== 10) return showError(t("leadNoPhone"));
+    if (waSentToday >= LEAD_WA_DAILY_LIMIT && (lead.lastContactAt || 0) < startOfToday) {
+      return showError(t("leadWaLimit").replace("{n}", LEAD_WA_DAILY_LIMIT));
+    }
     window.open(`https://wa.me/91${d}?text=${encodeURIComponent(leadMessage(lead, kind))}`, "_blank", "noopener");
     updateLead(lead, {
       status: lead.status === "new" ? "messaged" : lead.status,
@@ -3015,7 +3037,12 @@ function MargshriApp() {
     const seats = Number(f.seats);
     if (!f.seats || !Number.isInteger(seats) || seats < 1 || seats > max) e.seats = t("errSeats").replace("{max}", max);
     const price = Number(f.price);
-    if (f.price === "" || !Number.isFinite(price) || price < 1 || price > 10000) e.price = t("errPrice");
+    const fareCap = mode === "local" ? MAX_FARE_LOCAL : MAX_FARE_OUTSTATION;
+    if (f.price === "" || !Number.isFinite(price) || price < 1) e.price = t("errPrice");
+    else if (price > fareCap) e.price = t(mode === "local" ? "errFareLocal" : "errFareOut").replace("{max}", fareCap);
+    if (f.routeType === "multi" && (f.stops || []).some((st) => st.name.trim() && Number(st.price) > fareCap)) {
+      e.price = t(mode === "local" ? "errFareLocal" : "errFareOut").replace("{max}", fareCap);
+    }
     return e;
   };
   // Update a form field and clear its error as soon as the owner fixes it
@@ -5338,7 +5365,7 @@ function MargshriApp() {
                     ))}
                     {field("price", t("pricePerSeat"), true, (
                       <div className="relative">
-                        <input type="number" inputMode="numeric" min="1" placeholder="₹" value={vform.price} onChange={(e) => setVField("price", e.target.value)} style={{ borderColor: COLORS.line }} className={inputCls + " pr-16"} />
+                        <input type="number" inputMode="numeric" min="1" max={mode === "local" ? MAX_FARE_LOCAL : MAX_FARE_OUTSTATION} placeholder={`₹ (max ${mode === "local" ? MAX_FARE_LOCAL : MAX_FARE_OUTSTATION})`} value={vform.price} onChange={(e) => setVField("price", e.target.value)} style={{ borderColor: COLORS.line }} className={inputCls + " pr-16"} />
                         <span style={{ color: COLORS.muted }} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none">{t("perSeatSuffix")}</span>
                       </div>
                     ))}
@@ -6359,6 +6386,14 @@ function MargshriApp() {
                   {leadInfo && <p style={{ color: COLORS.charcoal }} className="text-xs w-full">{leadInfo}</p>}
                 </div>
 
+                <div
+                  style={waSentToday >= LEAD_WA_DAILY_LIMIT ? { background: "#FBE9E7", borderColor: "#F1B9B1", color: COLORS.coral } : { background: "#E8F8EE", borderColor: "#BFE5CC", color: "#137A3E" }}
+                  className="border rounded-xl px-3 py-2 text-xs font-semibold"
+                >
+                  💬 {t("leadWaToday").replace("{n}", waSentToday).replace("{max}", LEAD_WA_DAILY_LIMIT)}
+                  <span className="font-normal"> {t("leadWaTip")}</span>
+                </div>
+
                 {due.length > 0 && (
                   <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0", color: "#5B3B05" }} className="border rounded-xl px-3 py-2 text-xs font-semibold">
                     ⏰ {t("leadDueBanner").replace("{n}", due.length)}
@@ -6426,6 +6461,11 @@ function MargshriApp() {
                       )}
 
                       <div className="flex flex-wrap gap-2 mt-2">
+                        {l.phone && (
+                          <a href={`tel:${l.phone}`} style={{ background: COLORS.night }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                            📞 {t("leadCallFirst")}
+                          </a>
+                        )}
                         <button onClick={() => openLeadWhatsApp(l, "first")} style={{ background: "#25D366" }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
                           💬 {t("leadWaFirst")}
                         </button>
