@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook } from "lucide-react";
 import { db, auth, googleProvider } from "./firebase.js";
 import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion, query, where, writeBatch } from "firebase/firestore";
-import { getMessaging, getToken, onMessage, isSupported as messagingSupported } from "firebase/messaging";
+// Notifications code is loaded only when needed, so the first screen opens faster.
+const loadMessaging = () => import("firebase/messaging");
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, updateProfile, signInWithCredential, GoogleAuthProvider } from "firebase/auth";
 
 const COLORS = {
@@ -2400,7 +2401,13 @@ function MargshriApp() {
     window.fbq("init", META_PIXEL_ID);
   }, []);
   // One PageView per screen, so /ride and /drive visits are counted separately
+  const firstPageView = React.useRef(true);
   useEffect(() => {
+    // index.html already sends the first PageView the moment the page opens.
+    if (firstPageView.current) {
+      firstPageView.current = false;
+      if (window.__mgPixelEarly) return;
+    }
     metaTrack("PageView");
   }, [screen]);
 
@@ -2687,10 +2694,18 @@ function MargshriApp() {
   });
   useEffect(() => {
     if (!FCM_VAPID_KEY || typeof Notification === "undefined" || !("serviceWorker" in navigator)) return;
-    messagingSupported().then((ok) => setNotifSupported(!!ok)).catch(() => {});
+    // Wait until the first screen has loaded before fetching the notifications code.
+    const timer = setTimeout(() => {
+      loadMessaging()
+        .then((m) => m.isSupported())
+        .then((ok) => setNotifSupported(!!ok))
+        .catch(() => {});
+    }, 4000);
+    return () => clearTimeout(timer);
   }, []);
   const saveFcmToken = async () => {
     const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    const { getMessaging, getToken } = await loadMessaging();
     const token = await getToken(getMessaging(), { vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: reg });
     if (token && auth.currentUser) {
       await setDoc(doc(db, FCM_TOKENS_COLLECTION, auth.currentUser.uid), { tokens: arrayUnion(token), lang, updatedAt: Date.now() }, { merge: true });
@@ -2705,15 +2720,22 @@ function MargshriApp() {
   useEffect(() => {
     if (!notifSupported || notifPerm !== "granted") return;
     let unsub = () => {};
-    try {
-      unsub = onMessage(getMessaging(), (payload) => {
-        const n = payload.notification || {};
-        navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js").then((reg) => {
-          if (reg) reg.showNotification(n.title || "Margshri", { body: n.body || "", icon: "/icon-192.png", data: { link: (payload.fcmOptions && payload.fcmOptions.link) || "/" } });
+    let cancelled = false;
+    loadMessaging()
+      .then(({ getMessaging, onMessage }) => {
+        if (cancelled) return;
+        unsub = onMessage(getMessaging(), (payload) => {
+          const n = payload.notification || {};
+          navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js").then((reg) => {
+            if (reg) reg.showNotification(n.title || "Margshri", { body: n.body || "", icon: "/icon-192.png", data: { link: (payload.fcmOptions && payload.fcmOptions.link) || "/" } });
+          });
         });
-      });
-    } catch {}
-    return () => unsub();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [notifSupported, notifPerm]);
   const enableNotifications = async () => {
     try {
