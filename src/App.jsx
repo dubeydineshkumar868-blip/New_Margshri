@@ -473,6 +473,17 @@ const TRANSLATIONS = {
     noFeedbackAdmin: "No feedback yet.",
     usersTab: "Users",
     leadsTab: "Leads",
+    leadSt_called: "Called",
+    leadSmsBtn: "SMS",
+    leadSmsToday: "SMS today: {n}/{max}",
+    leadCallsToday: "Calls today: {n}",
+    leadSmsLimit: "You have sent {n} SMS today. Stop for today so your SIM isn't flagged. Call instead, or continue tomorrow.",
+    leadCallResult: "Call result:",
+    leadOut_noanswer: "📵 No answer",
+    leadOut_talked: "✅ Talked",
+    leadOut_later: "⏰ Call later",
+    leadOut_refused: "🚫 Not interested",
+    leadOut_wrong: "❌ Wrong number",
     errFareLocal: "Margshri is for sharing petrol cost. For a city ride keep it at ₹{max} per seat or less.",
     errFareOut: "Keep the fare at ₹{max} per seat or less. Margshri is for sharing travel cost, not for profit.",
     leadCallFirst: "Call first",
@@ -996,6 +1007,17 @@ const TRANSLATIONS = {
     noFeedbackAdmin: "अभी कोई फीडबैक नहीं है।",
     usersTab: "यूज़र्स",
     leadsTab: "लीड्स",
+    leadSt_called: "बात हुई",
+    leadSmsBtn: "SMS",
+    leadSmsToday: "आज SMS: {n}/{max}",
+    leadCallsToday: "आज कॉल: {n}",
+    leadSmsLimit: "आज {n} SMS भेज चुके हैं। आज के लिए रुकिए ताकि सिम ब्लॉक न हो। कॉल करें या कल भेजें।",
+    leadCallResult: "कॉल का नतीजा:",
+    leadOut_noanswer: "📵 उठाया नहीं",
+    leadOut_talked: "✅ बात हुई",
+    leadOut_later: "⏰ बाद में कॉल",
+    leadOut_refused: "🚫 रुचि नहीं",
+    leadOut_wrong: "❌ गलत नंबर",
     errFareLocal: "Margshri पेट्रोल का ख़र्च बाँटने के लिए है। शहर की राइड में किराया ₹{max} प्रति सीट या उससे कम रखें।",
     errFareOut: "किराया ₹{max} प्रति सीट या उससे कम रखें। Margshri सफ़र का ख़र्च बाँटने के लिए है, कमाई के लिए नहीं।",
     leadCallFirst: "पहले कॉल",
@@ -1110,7 +1132,20 @@ const MAX_FARE_OUTSTATION = 2500;
 // WhatsApp limits a number that messages many strangers in one day. Stay well below it.
 const LEAD_WA_DAILY_LIMIT = 15;
 const LEADS_COLLECTION = "leads"; // Meta Lead Ads, saved by api/leads.mjs. Admin only.
-const LEAD_STATUSES = ["new", "messaged", "converted", "lost"];
+const LEAD_STATUSES = ["new", "called", "messaged", "converted", "lost"];
+// Result of a call, tapped by the admin right after calling.
+const LEAD_CALL_OUTCOMES = ["noanswer", "talked", "later", "refused", "wrong"];
+// Personal SIMs that send many SMS in a day can be flagged by the operator. Stay low.
+const LEAD_SMS_DAILY_LIMIT = 30;
+// Short plain-text SMS (no emoji, so it stays one or two SMS long).
+const leadSms = (lead) => {
+  const name = leadFirstName(lead);
+  const hi = name ? `Namaste ${name} ji,` : "Namaste,";
+  if (lead.type === "rider") {
+    return `${hi} Margshri se. Aapne ride ke liye form bhara tha. Apna route daal kar ride dhundhiye: https://margshri.in/ride - gaadi na mile to Notify me dabaiye. Free, koi commission nahi.`;
+  }
+  return `${hi} Margshri se. Aapne carpool form bhara tha. Apni khaali seat 2 minute mein post kijiye: https://margshri.in/drive - petrol ka kharcha share hoga. Free, koi commission nahi.`;
+};
 const LEAD_FOLLOWUP_MS = 2 * 24 * 60 * 60 * 1000; // remind admin after 2 days without progress
 const leadDigits10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
 const leadRoute = (lead) => {
@@ -2401,6 +2436,15 @@ function MargshriApp() {
     window.fbq("init", META_PIXEL_ID);
   }, []);
   // One PageView per screen, so /ride and /drive visits are counted separately
+  // Better ad matching: after login, tell the Pixel who this is (it hashes the email
+  // in the browser before sending). Helps Meta link a signup to the ad click.
+  useEffect(() => {
+    if (!user || !window.fbq) return;
+    const pixelId = META_PIXEL_ID || "1799576637777556";
+    try {
+      window.fbq("init", pixelId, { em: (user.email || "").trim().toLowerCase() || undefined, external_id: user.uid });
+    } catch {}
+  }, [user?.uid]);
   const firstPageView = React.useRef(true);
   useEffect(() => {
     // index.html already sends the first PageView the moment the page opens.
@@ -2483,7 +2527,10 @@ function MargshriApp() {
   };
   const isIOSDevice = () => /iphone|ipad|ipod/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
   const chromeIntentUrl = () => {
-    const path = `${window.location.host}${window.location.pathname}${window.location.search}`;
+    // Keep the ad's tracking (fbclid, utm) and ask Chrome to start Google login right away.
+    const params = new URLSearchParams(window.location.search);
+    params.set("login", "1");
+    const path = `${window.location.host}${window.location.pathname}?${params.toString()}`;
     return `intent://${path}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end`;
   };
 
@@ -2859,11 +2906,42 @@ function MargshriApp() {
     }
   };
   const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const waSentToday = leads.filter((l) => (l.lastContactAt || 0) >= startOfToday).length;
+  // Older leads only have lastContactAt (all from WhatsApp then); newer ones keep each channel apart.
+  const leadWaAt = (l) => l.lastWaAt || (!l.lastCallAt && !l.lastSmsAt ? l.lastContactAt || 0 : 0);
+  const waSentToday = leads.filter((l) => leadWaAt(l) >= startOfToday).length;
+  const smsSentToday = leads.filter((l) => (l.lastSmsAt || 0) >= startOfToday).length;
+  const callsToday = leads.filter((l) => (l.lastCallAt || 0) >= startOfToday).length;
+  const isIOSPhone = /iphone|ipad|ipod/i.test(typeof navigator !== "undefined" ? navigator.userAgent : "");
+  const openLeadSms = (lead) => {
+    const d = leadDigits10(lead.phone);
+    if (d.length !== 10) return showError(t("leadNoPhone"));
+    if (smsSentToday >= LEAD_SMS_DAILY_LIMIT && (lead.lastSmsAt || 0) < startOfToday) {
+      return showError(t("leadSmsLimit").replace("{n}", LEAD_SMS_DAILY_LIMIT));
+    }
+    const body = encodeURIComponent(leadSms(lead));
+    window.location.href = isIOSPhone ? `sms:+91${d}&body=${body}` : `sms:+91${d}?body=${body}`;
+    updateLead(lead, {
+      status: lead.status === "new" ? "messaged" : lead.status,
+      smsCount: (lead.smsCount || 0) + 1,
+      lastSmsAt: Date.now(),
+      lastContactAt: Date.now(),
+    });
+  };
+  const markLeadCalled = (lead) => {
+    updateLead(lead, { callCount: (lead.callCount || 0) + 1, lastCallAt: Date.now(), lastContactAt: Date.now() });
+  };
+  const setLeadCallOutcome = (lead, outcome) => {
+    const changes = { callOutcome: outcome, lastCallAt: lead.lastCallAt && lead.lastCallAt >= startOfToday ? lead.lastCallAt : Date.now(), lastContactAt: Date.now() };
+    if (!lead.lastCallAt || lead.lastCallAt < startOfToday) changes.callCount = (lead.callCount || 0) + 1;
+    if (outcome === "talked") changes.status = lead.status === "converted" ? "converted" : "called";
+    if (outcome === "refused" || outcome === "wrong") changes.status = "lost";
+    if (outcome === "later") changes.followUpAt = Date.now() + 24 * 60 * 60 * 1000;
+    updateLead(lead, changes);
+  };
   const openLeadWhatsApp = (lead, kind) => {
     const d = leadDigits10(lead.phone);
     if (d.length !== 10) return showError(t("leadNoPhone"));
-    if (waSentToday >= LEAD_WA_DAILY_LIMIT && (lead.lastContactAt || 0) < startOfToday) {
+    if (waSentToday >= LEAD_WA_DAILY_LIMIT && leadWaAt(lead) < startOfToday) {
       return showError(t("leadWaLimit").replace("{n}", LEAD_WA_DAILY_LIMIT));
     }
     window.open(`https://wa.me/91${d}?text=${encodeURIComponent(leadMessage(lead, kind))}`, "_blank", "noopener");
@@ -2871,6 +2949,7 @@ function MargshriApp() {
       status: lead.status === "new" ? "messaged" : lead.status,
       contactCount: (lead.contactCount || 0) + 1,
       lastContactAt: Date.now(),
+      lastWaAt: Date.now(),
     });
   };
   const leadApi = async (action) => {
@@ -2892,9 +2971,11 @@ function MargshriApp() {
   };
   const leadNeedsFollowUp = (l) => {
     const now = Date.now();
+    if (l.status === "converted" || l.status === "lost") return false;
+    if (l.followUpAt) return now >= l.followUpAt; // "call later" sets this
+    if (l.callOutcome === "noanswer") return now - (l.lastCallAt || 0) > 20 * 60 * 60 * 1000; // try again next day
     if (l.status === "new") return now - (l.createdAt || l.receivedAt || now) > 24 * 60 * 60 * 1000;
-    if (l.status === "messaged") return now - (l.lastContactAt || l.updatedAt || now) > LEAD_FOLLOWUP_MS;
-    return false;
+    return now - (l.lastContactAt || l.updatedAt || now) > LEAD_FOLLOWUP_MS;
   };
 
   // ---------- Route summary (admin overview): no names or numbers, only counts ----------
@@ -5924,7 +6005,7 @@ function MargshriApp() {
 
             <h3 style={{ color: COLORS.night }} className="font-bold text-base mt-5">Ads and measurement</h3>
             <p>
-              We advertise on Facebook and Instagram. If you fill a Margshri form inside a Meta ad, we receive the name, phone number and answers you give there, and use them only to contact you about Margshri. We do not sell or share them. This website may use the Meta Pixel, which tells Meta when someone who saw our ad visits, signs in or posts a ride, so we can measure our ads. You can control ad tracking in your Facebook/Instagram ad settings and your browser settings. To delete your lead details, email us.
+              We advertise on Facebook and Instagram. If you fill a Margshri form inside a Meta ad, we receive the name, phone number and answers you give there, and use them only to contact you about Margshri. We do not sell or share them. This website may use the Meta Pixel, which tells Meta when someone who saw our ad visits, signs in or posts a ride, so we can measure our ads. When you are signed in, the Pixel also sends your email in hashed (scrambled) form so Meta can match the visit to an ad; Meta does not receive the readable email from us. You can control ad tracking in your Facebook/Instagram ad settings and your browser settings. To delete your lead details, email us.
             </p>
 
             <h3 style={{ color: COLORS.night }} className="font-bold text-base mt-5">Children</h3>
@@ -6377,10 +6458,10 @@ function MargshriApp() {
             const shown = leads
               .filter((l) => (leadFilter === "todo" ? leadNeedsFollowUp(l) || l.status === "new" : leadFilter === "all" ? true : l.status === leadFilter))
               .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-            const statusColor = { new: COLORS.amber, messaged: "#3B6FB6", converted: COLORS.teal, lost: COLORS.muted };
+            const statusColor = { new: COLORS.amber, called: "#7A4FB6", messaged: "#3B6FB6", converted: COLORS.teal, lost: COLORS.muted };
             return (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {[
                     { label: t("leadTotal"), value: leads.length },
                     ...LEAD_STATUSES.map((st) => ({ label: t(`leadSt_${st}`), value: counts[st] })),
@@ -6412,7 +6493,7 @@ function MargshriApp() {
                   style={waSentToday >= LEAD_WA_DAILY_LIMIT ? { background: "#FBE9E7", borderColor: "#F1B9B1", color: COLORS.coral } : { background: "#E8F8EE", borderColor: "#BFE5CC", color: "#137A3E" }}
                   className="border rounded-xl px-3 py-2 text-xs font-semibold"
                 >
-                  💬 {t("leadWaToday").replace("{n}", waSentToday).replace("{max}", LEAD_WA_DAILY_LIMIT)}
+                  📞 {t("leadCallsToday").replace("{n}", callsToday)} · ✉️ {t("leadSmsToday").replace("{n}", smsSentToday).replace("{max}", LEAD_SMS_DAILY_LIMIT)} · 💬 {t("leadWaToday").replace("{n}", waSentToday).replace("{max}", LEAD_WA_DAILY_LIMIT)}
                   <span className="font-normal"> {t("leadWaTip")}</span>
                 </div>
 
@@ -6484,16 +6565,38 @@ function MargshriApp() {
 
                       <div className="flex flex-wrap gap-2 mt-2">
                         {l.phone && (
-                          <a href={`tel:${l.phone}`} style={{ background: COLORS.night }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                          <a href={`tel:${l.phone}`} onClick={() => markLeadCalled(l)} style={{ background: COLORS.night }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
                             📞 {t("leadCallFirst")}
                           </a>
                         )}
+                        <button onClick={() => openLeadSms(l)} style={{ background: "#3B6FB6" }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                          ✉️ {t("leadSmsBtn")}
+                        </button>
                         <button onClick={() => openLeadWhatsApp(l, "first")} style={{ background: "#25D366" }} className="text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
                           💬 {t("leadWaFirst")}
                         </button>
                         <button onClick={() => openLeadWhatsApp(l, "reminder")} style={{ background: "#E8F8EE", color: "#137A3E" }} className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
                           🔁 {t("leadWaReminder")}
                         </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        <span style={{ color: COLORS.muted }} className="text-[10px] font-semibold mr-1">{t("leadCallResult")}</span>
+                        {LEAD_CALL_OUTCOMES.map((o) => (
+                          <button
+                            key={o}
+                            onClick={() => setLeadCallOutcome(l, o)}
+                            style={l.callOutcome === o ? { background: COLORS.night, color: "white", borderColor: COLORS.night } : { background: "white", color: COLORS.charcoal, borderColor: COLORS.line }}
+                            className="text-[10px] font-semibold border px-2 py-1 rounded-full"
+                          >
+                            {t(`leadOut_${o}`)}
+                          </button>
+                        ))}
+                        {l.callCount ? (
+                          <span style={{ color: COLORS.muted }} className="text-[10px] ml-1">
+                            📞 {l.callCount}× · {new Date(l.lastCallAt || 0).toLocaleDateString("en-IN")}
+                          </span>
+                        ) : null}
                       </div>
 
                       <textarea
