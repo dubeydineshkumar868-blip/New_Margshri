@@ -8,17 +8,23 @@ Key facts:
 - Login with Google. A rider's and owner's phone numbers are shared only after a booking is accepted.
 - Riders and owners rate each other after a ride; both are asked to check each other's original ID when they meet.
 - Languages: English and Hindi.
+- Fares: cost-sharing only. City rides are capped at ₹150 per seat and long trips at ₹2,500 per seat; the owner sets the amount.
+- Margshri does not run background or ID checks; there is a women-only ride option and users can block or report others.
+- Based in Noida, Uttar Pradesh; started in 2026. Contact: margshri26@gmail.com.
 
 ## Main pages
 
 - [Home](https://margshri.in/): what Margshri is and how it works
 - [Find a ride](https://margshri.in/ride): search rides by route and date, book a seat or post a ride request
 - [Offer a ride](https://margshri.in/drive): post your vehicle, route, time, seats and price per seat
+- [About Margshri](https://margshri.in/about): who runs it, what it is and is not, safety, contact
 
 ## Popular routes
 
 - [Carpool in Noida](https://margshri.in/carpool-noida): overview of all carpool and bike pooling routes in Noida, Greater Noida and Delhi NCR
 - [Greater Noida to Noida carpool](https://margshri.in/greater-noida-to-noida-carpool): Pari Chowk, Knowledge Park, Gaur City / Greater Noida West to Sector 62, 18, 16 and Film City
+- [Ghaziabad to Noida carpool](https://margshri.in/ghaziabad-to-noida-carpool): Indirapuram, Vaishali, Crossings Republik, Raj Nagar Extension to Sector 62, 18, 16 and the Expressway offices
+- [नोएडा में कारपूल (Hindi)](https://margshri.in/carpool-noida-hindi): the Noida carpool guide in Hindi
 - [Noida to Delhi carpool](https://margshri.in/noida-to-delhi-carpool): Noida to Connaught Place, ITO, Nehru Place, Saket
 - [Noida to Gurugram (Gurgaon) carpool](https://margshri.in/noida-to-gurugram-carpool): Noida to Cyber City, Golf Course Road, Udyog Vihar
 - [Noida & Greater Noida office carpool](https://margshri.in/noida-office-carpool): daily office commute groups
