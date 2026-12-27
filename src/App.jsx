@@ -4717,6 +4717,9 @@ function MargshriApp() {
                 ["/greater-noida-west-office-carpool", "Greater Noida West office carpool"],
                 ["/noida-sector-62-office-carpool", "Sector 62 office carpool"],
                 ["/bike-pooling-noida", lang === "hi" ? "नोएडा बाइक पूलिंग" : "Bike pooling Noida"],
+                ["/ghaziabad-to-noida-carpool", lang === "hi" ? "ग़ाज़ियाबाद → नोएडा" : "Ghaziabad → Noida carpool"],
+                ["/carpool-noida-hindi", "नोएडा में कारपूल (हिंदी)"],
+                ["/about", lang === "hi" ? "Margshri के बारे में" : "About Margshri"],
               ].map(([href, label]) => (
                 <a key={href} href={href} style={{ color: COLORS.night, borderColor: COLORS.line }} className="bg-white border rounded-full px-3 py-1.5 text-xs font-semibold">
                   {label}
