@@ -41,6 +41,18 @@
       "destination": "/carpool-noida.html"
     },
     {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/ghaziabad-to-noida-carpool",
+      "destination": "/ghaziabad-to-noida-carpool.html"
+    },
+    {
+      "source": "/carpool-noida-hindi",
+      "destination": "/carpool-noida-hindi.html"
+    },
+    {
       "source": "/((?!api/)(?!.*\\.).*)",
       "destination": "/index.html"
     }
