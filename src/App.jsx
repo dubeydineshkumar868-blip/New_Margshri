@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook } from "lucide-react";
+import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook, HeartHandshake } from "lucide-react";
 import { db, auth, googleProvider } from "./firebase.js";
 import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion, query, where, writeBatch } from "firebase/firestore";
 // Notifications code is loaded only when needed, so the first screen opens faster.
@@ -113,22 +113,39 @@ const TRANSLATIONS = {
     onbContinue: "Continue",
     onbLogout: "Log out",
     refMenu: "Invite friends",
-    refPosterTitle: "Invite friends, become a Champion",
-    refPosterSub: "Every friend who joins with your code brings more rides to your route.",
+    refPosterTitle: "One share can make someone's daily commute easier",
+    refPosterSub: "On your route, someone travels alone every day and someone pays for a costly cab. When you tell them about Margshri, an empty seat helps a real person, and your route gets more rides too.",
     refYourCode: "Your referral code",
     refCopyCode: "Copy",
     refCopied: "Copied!",
-    refJoined: "friends joined with your code",
-    refNext: "{n} more to become {badge}",
-    refMaxed: "You've reached the top badge. Thank you!",
+    refJoined: "people joined because of you",
+    refNext: "Help {n} more people join and you become {badge}",
+    refMaxed: "You are a Margshri Star. Thank you for building this community!",
     refBadges: "Badges",
     badgeSaathi: "Margshri Saathi",
     badgeChampion: "Margshri Champion",
     badgeStar: "Margshri Star",
-    refLeaderboard: "Top inviters this month",
+    refLeaderboard: "Most helpful Saathis this month",
     refLeaderEmpty: "No one yet. Be the first!",
-    refShareBtn: "Share my code",
+    refShareBtn: "Share my card",
     refLater: "Later",
+    refThanks: "Thank you for being a Saathi",
+    refThanksName: "Thank you, {name}",
+    refCardAlt: "Your Margshri invite card",
+    refCardNote: "This card goes out with your name. It looks great on WhatsApp Status.",
+    refShareCard: "Share my card (WhatsApp / Status)",
+    refShareLinkOnly: "Share link only",
+    refImpactFirst: "Your first share could help someone on your route travel cheaper and not alone.",
+    refImpactThanks: "Each of them now has a cheaper, shared option for their route. Thank you!",
+    refTierPeople: "{n}+ people",
+    refYou: "you",
+    refHelpedN: "{n} joined",
+    refSmallThanks: "A small thank-you from Margshri:",
+    refCardShareText: "I'm on Margshri, a free carpool app for Noida, Greater Noida West and Ghaziabad. If you travel the same way, join here:",
+    nearbyHeading: "Nearby rides",
+    nearbyOnlyNote: "No ride on your exact route yet.",
+    nearbyNote: "Pickup or drop is in the same area as yours, not the exact address. Check the route and ask the driver before booking.",
+    nearbyBadge: "Nearby area",
     refProgramSection: "Referral program",
     refPrizeHint: "Optional. If you write a prize here (e.g. \"Top 3 every month get a Margshri T-shirt\"), it is shown on the referral poster. Leave blank for no prize.",
     refPrizePlaceholder: "e.g. Top 3 every month get a Margshri T-shirt",
@@ -647,22 +664,39 @@ const TRANSLATIONS = {
     onbContinue: "आगे बढ़ें",
     onbLogout: "लॉग आउट",
     refMenu: "दोस्तों को बुलाएँ",
-    refPosterTitle: "दोस्त लाओ, चैंपियन बनो",
-    refPosterSub: "आपके कोड से जुड़ने वाला हर दोस्त आपके रास्ते पर और सवारियाँ लाता है।",
+    refPosterTitle: "आपके एक शेयर से किसी का रोज़ का सफ़र आसान हो सकता है",
+    refPosterSub: "आपके रास्ते पर रोज़ कोई अकेला जाता है, कोई महँगी कैब लेता है। जब आप उन्हें Margshri के बारे में बताते हैं, तो एक खाली सीट किसी असली इंसान के काम आती है, और आपके रास्ते पर राइड भी बढ़ती हैं।",
     refYourCode: "आपका रेफ़रल कोड",
     refCopyCode: "कॉपी",
     refCopied: "कॉपी हो गया!",
-    refJoined: "दोस्त आपके कोड से जुड़े",
-    refNext: "{badge} बनने के लिए {n} और",
-    refMaxed: "आप सबसे ऊँचे बैज पर पहुँच गए। धन्यवाद!",
+    refJoined: "लोग आपकी वजह से जुड़े",
+    refNext: "{n} और लोगों को जोड़िए, आप {badge} कहलाएँगे",
+    refMaxed: "आप मार्गश्री स्टार हैं। यह समुदाय बनाने के लिए दिल से धन्यवाद!",
     refBadges: "बैज",
     badgeSaathi: "मार्गश्री साथी",
     badgeChampion: "मार्गश्री चैंपियन",
     badgeStar: "मार्गश्री स्टार",
-    refLeaderboard: "इस महीने के टॉप",
+    refLeaderboard: "इस महीने के सबसे मददगार साथी",
     refLeaderEmpty: "अभी कोई नहीं। पहले आप बनिए!",
-    refShareBtn: "अपना कोड शेयर करें",
+    refShareBtn: "अपना कार्ड शेयर करें",
     refLater: "बाद में",
+    refThanks: "साथी बनने के लिए धन्यवाद",
+    refThanksName: "धन्यवाद, {name}",
+    refCardAlt: "आपका Margshri निमंत्रण कार्ड",
+    refCardNote: "यह कार्ड आपके नाम से जाएगा। WhatsApp स्टेटस पर बहुत अच्छा लगता है।",
+    refShareCard: "मेरा कार्ड शेयर करें (WhatsApp / स्टेटस)",
+    refShareLinkOnly: "सिर्फ़ लिंक भेजें",
+    refImpactFirst: "आपका पहला शेयर आपके रास्ते पर किसी का सफ़र सस्ता और साथ वाला बना सकता है।",
+    refImpactThanks: "इन सबके पास अब अपने रास्ते के लिए सस्ता, साथ वाला विकल्प है। धन्यवाद!",
+    refTierPeople: "{n}+ लोग",
+    refYou: "आप",
+    refHelpedN: "{n} जुड़े",
+    refSmallThanks: "Margshri की ओर से छोटा सा धन्यवाद:",
+    refCardShareText: "मैं Margshri पर हूँ, नोएडा, ग्रेटर नोएडा वेस्ट और गाज़ियाबाद के लिए मुफ़्त कारपूल ऐप। अगर आप भी इसी रास्ते जाते हैं, तो यहाँ जुड़िए:",
+    nearbyHeading: "आस-पास की राइड",
+    nearbyOnlyNote: "आपके ठीक रास्ते पर अभी कोई राइड नहीं।",
+    nearbyNote: "पिकअप या ड्रॉप आपके इलाके में ही है, बस पता बिल्कुल वही नहीं। बुक करने से पहले रास्ता देखें और ड्राइवर से पूछ लें।",
+    nearbyBadge: "आस-पास का इलाका",
     refProgramSection: "रेफ़रल प्रोग्राम",
     refPrizeHint: "ज़रूरी नहीं। अगर यहाँ इनाम लिखेंगे (जैसे \"हर महीने टॉप 3 को Margshri टी-शर्ट\"), तो वह रेफ़रल पोस्टर पर दिखेगा। इनाम न देना हो तो खाली छोड़ें।",
     refPrizePlaceholder: "जैसे हर महीने टॉप 3 को Margshri टी-शर्ट",
@@ -1115,7 +1149,7 @@ const routeArea = (place) => {
   if (!p) return "—";
   if (/gaur city|gnw|greater noida west|noida extension|noida extn|gaur chowk|ek murti|char murti|techzone|tech zone|bisrakh|gaur saundaryam|sector 1 greater noida west/.test(p)) return "Greater Noida West";
   const sec = p.match(/sec(?:tor)?\s*-?\s*(\d{1,3})\b/);
-  if (sec && !/gurgaon|gurugram|grugram|gurgram|dwarka|rohini|faridabad/.test(p)) {
+  if (sec && !/gurgaon|gurugram|grugram|gurgram|dwarka|rohini|faridabad|greater noida/.test(p)) {
     return sec[1] === "62" || sec[1] === "63" ? "Noida Sector 62/63" : `Noida Sector ${sec[1]}`; // next to each other
   }
   if (/pari chowk|knowledge park|alpha|beta|gamma|greater noida|swarn nagri/.test(p)) return "Greater Noida";
@@ -1126,6 +1160,89 @@ const routeArea = (place) => {
   if (/^noida\b/.test(p)) return "Noida";
   return p.split(" ").slice(0, 2).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 };
+// ---- Place matching: exact + "aas-paas" (nearby) ----------------------------
+// People write the same place many ways ("Sec-62", "sector62", "Noida Sector 62
+// Electronic City"), and a ride's address is often a nearby landmark rather than
+// the exact spot. matchLevel() returns 2 = exact, 1 = nearby (same small zone),
+// 0 = no match. Keep this block identical in src/App.jsx and api/notify.mjs.
+const PLACE_FIXES = [
+  [/\bgr\.?\s*noida\b/g, "greater noida"],
+  [/\bnoida\s*ext(n|ension)?\b/g, "noida extension"],
+  [/\b(gurgaon|grugram|gurgram|gurugaon)\b/g, "gurugram"],
+  [/\bsec(?:tor)?\s*-?\s*(\d{1,3})([a-z])?\b/g, (m, n, l) => "sector " + n + (l || "")],
+  [/\bcrossing(s)?\s*republi[ck]\b/g, "crossings republik"],
+];
+const normPlace = (s) => {
+  let p = " " + String(s || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f\s-]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  for (const [re, to] of PLACE_FIXES) p = p.replace(re, to);
+  return p.replace(/-/g, " ").replace(/\s+/g, " ").trim();
+};
+// Small zones of places that are a few km apart. Only zones we are sure of.
+const NOIDA_SECTOR_ZONES = [
+  ["n-18", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 26, 27, 28, 29]],
+  ["n-centre", [21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 50, 51, 52, 53, 54, 55, 56]],
+  ["n-62", [57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]],
+  ["n-70s", [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 110, 112, 113, 115]],
+  ["n-44", [42, 43, 44, 45, 46, 47, 48, 49, 82, 92, 93, 99, 100]],
+  ["n-expressway", [94, 104, 105, 106, 107, 108, 125, 126, 127, 128, 129, 130, 131]],
+  ["n-137", [132, 133, 134, 135, 136, 137, 138, 140, 141, 142, 143, 144, 145, 146, 150, 151, 152, 153, 168]],
+  ["n-121", [116, 117, 118, 119, 120, 121, 122, 123]],
+];
+const LANDMARK_ZONES = [
+  ["n-62", /electronic city|fortis|ithum|sector 62 metro|noida 62/],
+  ["n-18", /\batta\b|great india place|\bgip\b|film city|dlf mall of india|mall of india|wave mall|botanical garden metro/],
+  ["n-centre", /city cent(re|er)|botanical|golf course noida|stellar/],
+  ["n-expressway", /\bamity\b|noida expressway|advant|logix|okhla bird/],
+  ["gnw", /greater noida west|noida extension|gaur city|\bgnw\b|ek murti|char murti|gaur chowk|techzone|tech zone|bisrakh|patwari|saundaryam|supertech|galaxy plaza|sector 1 west/],
+  ["gn", /pari chowk|knowledge park|alpha|beta|gamma|swarn nagri|jagat farm|delta|omicron|zeta|\bchi\s*\d|\bphi\s*\d|\bmu\s*\d|\bsigma\b|greater noida/],
+  ["gzb-transhindon", /indirapuram|vaishali|vasundhara|kaushambi|shipra|ahinsa khand|nyay khand|shakti khand|gyan khand|abhay khand|vaibhav khand/],
+  ["gzb-nh24", /crossings republik|vijay nagar|lal kuan|siddharth vihar|pratap vihar/],
+  ["gzb-rne", /raj nagar extension|raj nagar|rne\b/],
+  ["east-delhi", /mayur vihar|laxmi nagar|akshardham|anand vihar|preet vihar|patparganj|nirman vihar|new ashok nagar|kondli|khichripur/],
+  ["gurugram", /gurugram|cyber city|udyog vihar|golf course road|sohna road|manesar|mg road gurugram|huda city/],
+];
+const placeZone = (s) => {
+  const p = normPlace(s);
+  if (!p) return null;
+  for (const [zone, re] of LANDMARK_ZONES) {
+    if (zone === "gn" && /greater noida west|noida extension/.test(p)) continue;
+    if (re.test(p)) return zone;
+  }
+  const sec = p.match(/\bsector (\d{1,3})\b/);
+  if (sec && !/gurugram|dwarka|rohini|faridabad|greater noida/.test(p)) {
+    const n = Number(sec[1]);
+    for (const [zone, list] of NOIDA_SECTOR_ZONES) if (list.includes(n)) return zone;
+  }
+  return null;
+};
+const PLACE_STOP = new Set(["near", "the", "to", "se", "ke", "ka", "ki", "paas", "pass", "road", "rd", "opp", "opposite", "gate", "no", "and", "uttar", "pradesh", "up", "india", "ncr", "delhi ncr"]);
+const placeTokens = (p) => p.split(" ").filter((w) => w && !PLACE_STOP.has(w));
+// A query that names a whole area ("Noida", "GNW", "Ghaziabad") matches every place in it.
+const AREA_ONLY = /^(noida|greater noida|greater noida west|noida extension|gnw|ghaziabad|gurugram|delhi|new delhi|east delhi|faridabad)$/;
+const matchLevel = (query, place) => {
+  const q = normPlace(query);
+  if (!q) return 2;
+  const p = normPlace(place);
+  if (!p) return 0;
+  if (p.includes(q)) return 2;
+  if (AREA_ONLY.test(q)) {
+    if (q === "gnw" || q === "noida extension" || q === "greater noida west") return placeZone(p) === "gnw" ? 2 : 0;
+    if (q === "ghaziabad") return /^gzb/.test(placeZone(p) || "") || p.includes("ghaziabad") ? 2 : 0;
+    if (q === "greater noida") return placeZone(p) === "gn" ? 2 : 0;
+    if (q === "noida") return /^n-/.test(placeZone(p) || "") ? 2 : 0;
+    if (q === "east delhi" || q === "delhi" || q === "new delhi") return placeZone(p) === "east-delhi" ? 1 : 0;
+    return 0;
+  }
+  const qs = q.match(/\bsector (\d{1,3})\b/), ps = p.match(/\bsector (\d{1,3})\b/);
+  const qt = placeTokens(q);
+  if (qt.length && qt.every((w) => p.includes(w))) return 2;
+  if (p.length >= 5 && q.includes(p)) return 2;
+  if (qs && ps && qs[1] === ps[1] && !/gurugram|greater noida/.test(q + " " + p)) return 2;
+  const zq = placeZone(q);
+  if (zq && zq === placeZone(p)) return 1;
+  return 0;
+};
+// -----------------------------------------------------------------------------
 // Fare caps: Margshri is cost-sharing, not a taxi. A city ride's petrol share rarely passes ₹150/seat.
 const MAX_FARE_LOCAL = 150;
 const MAX_FARE_OUTSTATION = 2500;
@@ -1991,9 +2108,15 @@ function MargshriApp() {
   const getSelectedDest = (v) => {
     if (destSelections[v.id]) return destSelections[v.id];
     // Auto-pick a matching intermediate stop if the rider searched for it specifically
-    if (v.stops && v.stops.length > 0 && search.to && !v.to.toLowerCase().includes(search.to.toLowerCase())) {
-      const matchedStop = v.stops.find((s) => s.name.toLowerCase().includes(search.to.toLowerCase()));
-      if (matchedStop) return { name: matchedStop.name, price: matchedStop.price };
+    if (v.stops && v.stops.length > 0 && search.to) {
+      const toLvl = matchLevel(search.to, v.to);
+      if (toLvl < 2) {
+        const best = v.stops
+          .map((st) => [st, matchLevel(search.to, st && st.name)])
+          .filter((x) => x[1] > toLvl)
+          .sort((a, b) => b[1] - a[1])[0];
+        if (best) return { name: best[0].name, price: best[0].price };
+      }
     }
     return { name: v.to, price: v.price };
   };
@@ -2268,6 +2391,191 @@ function MargshriApp() {
     try { await navigator.clipboard.writeText(myReferralCode); } catch {}
     setCodeCopied(true);
     setTimeout(() => setCodeCopied(false), 2000);
+  };
+  // ---- Invite card: a personal image (1080x1350) the person shares on WhatsApp /
+  // Status. The message is about helping people on their route, not about prizes.
+  const [inviteCardUrl, setInviteCardUrl] = useState("");
+  const inviteCardBlobRef = React.useRef(null);
+  const [cardSharing, setCardSharing] = useState(false);
+  const inviteFirstName = (() => {
+    const n = (user?.displayName || "").trim();
+    return n ? n.split(/\s+/)[0].slice(0, 18) : "";
+  })();
+  const drawInviteCard = () =>
+    new Promise((resolve) => {
+      const W = 1080, H = 1350;
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const g = c.getContext("2d");
+      const hi = lang === "hi";
+      const F = (w, px) => `${w} ${px}px "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      const wrap = (text, x, y, maxW, lh, maxLines = 6) => {
+        const words = String(text).split(" ");
+        let line = "", lines = 0;
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? line + " " + words[i] : words[i];
+          if (g.measureText(test).width > maxW && line) {
+            g.fillText(line, x, y); y += lh; lines++; line = words[i];
+            if (lines >= maxLines) return y;
+          } else line = test;
+        }
+        if (line) { g.fillText(line, x, y); y += lh; }
+        return y;
+      };
+      const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+      const pin = (x, y, s, fill, dot) => {
+        g.fillStyle = fill; g.beginPath();
+        g.arc(x, y - s * 0.55, s * 0.5, Math.PI * 0.85, Math.PI * 0.15, false);
+        g.lineTo(x, y + s * 0.25); g.closePath(); g.fill();
+        g.fillStyle = dot; g.beginPath(); g.arc(x, y - s * 0.55, s * 0.2, 0, Math.PI * 2); g.fill();
+      };
+
+      // background
+      g.fillStyle = COLORS.sand; g.fillRect(0, 0, W, H);
+      // top band
+      g.fillStyle = COLORS.night; g.fillRect(0, 0, W, 470);
+      // the road across the band, with people waiting along it
+      g.save();
+      g.lineCap = "round";
+      g.strokeStyle = "rgba(255,255,255,0.10)"; g.lineWidth = 92;
+      g.beginPath(); g.moveTo(-40, 430); g.bezierCurveTo(300, 250, 640, 470, 1120, 250); g.stroke();
+      g.strokeStyle = COLORS.amber; g.lineWidth = 6; g.setLineDash([26, 22]);
+      g.beginPath(); g.moveTo(-40, 430); g.bezierCurveTo(300, 250, 640, 470, 1120, 250); g.stroke();
+      g.restore();
+      [[190, 336], [540, 360], [880, 300]].forEach(([x, y], i) => pin(x, y - 40, 62, i === 1 ? COLORS.amber : "white", COLORS.night));
+      // logo + name
+      rr(72, 64, 88, 88, 22); g.fillStyle = COLORS.amber; g.fill();
+      pin(116, 128, 52, COLORS.night, COLORS.amber);
+      g.fillStyle = "white"; g.font = F(800, 60); g.textBaseline = "alphabetic";
+      g.fillText("Margshri", 184, 122);
+      g.fillStyle = COLORS.amber; g.font = F(600, 30);
+      g.fillText(hi ? "एक रास्ता, सब साथ" : "Ek raasta, sab saath", 186, 160);
+
+      // headline + the need + three points, sized to fit above the invite box
+      const lineCount = (text, maxW) => {
+        const words = String(text).split(" ");
+        let line = "", n = 1;
+        for (const w of words) {
+          const test = line ? line + " " + w : w;
+          if (g.measureText(test).width > maxW && line) { n++; line = w; } else line = test;
+        }
+        return n;
+      };
+      const head = hi ? "मेरे रास्ते पर कोई अकेला या महँगे में न जाए" : "On my route, no one should travel alone or pay too much";
+      const need = hi
+        ? "रोज़ बहुत लोग नोएडा, ग्रेटर नोएडा वेस्ट और गाज़ियाबाद में अकेले या महँगी कैब से सफ़र करते हैं। इसलिए मैं Margshri पर हूँ, ताकि गाड़ी की खाली सीट रास्ते के लोगों के काम आए।"
+        : "Many people in Noida, Greater Noida West and Ghaziabad travel alone or pay for costly cabs. I'm on Margshri so the empty seats on my route help people going the same way.";
+      const pts = hi
+        ? ["मुफ़्त, कोई कमीशन नहीं", "सिर्फ़ पेट्रोल-टोल का खर्च बाँटें", "बाइक, कार और बस, एक ही जगह"]
+        : ["Free, no commission", "Just share the fuel and toll cost", "Bike, car and bus in one place"];
+      // shrink until headline (max 2 lines) + text (max 4 lines) + 3 points fit between y=520 and y=985
+      let hs = 64, ns = 34;
+      const ROW = 56;
+      const blockEnd = () => {
+        g.font = F(800, hs); const hl = lineCount(head, 936);
+        g.font = F(400, ns); const nl = lineCount(need, 936);
+        return { hl, nl, end: 520 + hl * hs * 1.2 + 28 + nl * ns * 1.45 + 14 + 3 * ROW };
+      };
+      for (let i = 0; i < 40; i++) {
+        const m = blockEnd();
+        if (m.hl <= 2 && m.nl <= 4 && m.end <= 985) break;
+        if (hs > 46) hs -= 2;
+        if (ns > 27) ns -= 1;
+      }
+      let y = 520;
+      g.fillStyle = COLORS.night; g.font = F(800, hs);
+      wrap(head, 72, y + hs, 936, hs * 1.2, 2);
+      g.font = F(800, hs); y += lineCount(head, 936) * hs * 1.2 + 28;
+      g.fillStyle = COLORS.charcoal; g.font = F(400, ns);
+      wrap(need, 72, y + ns, 936, ns * 1.45, 4);
+      g.font = F(400, ns); y += lineCount(need, 936) * ns * 1.45 + 14;
+      const gap = Math.max(0, Math.min(14, (985 - y - 3 * ROW) / 3));
+      pts.forEach((p) => {
+        const by0 = y + 38;
+        g.fillStyle = COLORS.teal; g.beginPath(); g.arc(92, by0 - 11, 18, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "white"; g.lineWidth = 5; g.lineCap = "round"; g.lineJoin = "round";
+        g.beginPath(); g.moveTo(83, by0 - 11); g.lineTo(90, by0 - 4); g.lineTo(102, by0 - 19); g.stroke();
+        g.fillStyle = COLORS.night; g.font = F(600, 32); g.fillText(p, 126, by0);
+        y += ROW + gap;
+      });
+
+      // invite box (fixed place)
+      const bx = 72, bw = 936, bh = 180, by = 1010;
+      rr(bx, by, bw, bh, 28); g.fillStyle = "white"; g.fill();
+      g.save(); g.setLineDash([16, 12]); g.strokeStyle = COLORS.amber; g.lineWidth = 4; rr(bx, by, bw, bh, 28); g.stroke(); g.restore();
+      g.fillStyle = COLORS.muted; g.font = F(600, 30);
+      g.fillText(hi ? "आप भी जुड़िए, मुफ़्त है" : "Join free", bx + 40, by + 56);
+      g.fillStyle = COLORS.night; g.font = F(800, 64);
+      g.fillText("margshri.in", bx + 40, by + 132);
+      if (myReferralCode) {
+        g.textAlign = "right";
+        g.fillStyle = COLORS.muted; g.font = F(600, 26);
+        g.fillText(hi ? "मेरा कोड" : "My code", bx + bw - 40, by + 76);
+        g.fillStyle = COLORS.night; g.font = `800 44px ui-monospace, "Roboto Mono", monospace`;
+        g.fillText(myReferralCode, bx + bw - 40, by + 130);
+        g.textAlign = "left";
+      }
+
+      // signature
+      const sigY = H - 70;
+      g.fillStyle = COLORS.night; g.font = F(700, 34);
+      const who = inviteFirstName ? "— " + inviteFirstName : "";
+      g.fillText(who, 72, sigY);
+      if (myBadge) {
+        const label = t(myBadge.key);
+        const x0 = 72 + (who ? g.measureText(who + "  ").width : 0);
+        g.font = F(700, 26);
+        const w = g.measureText(label).width + 36;
+        rr(x0, sigY - 36, w, 48, 24); g.fillStyle = "#FDF1DE"; g.fill();
+        g.fillStyle = "#8A5A08"; g.fillText(label, x0 + 18, sigY - 3);
+      }
+      g.textAlign = "right"; g.fillStyle = COLORS.muted; g.font = F(500, 26);
+      g.fillText(hi ? "कारपूल, शेयरिंग नहीं कमाई" : "Carpool: sharing, not earning", W - 72, sigY);
+      g.textAlign = "left";
+
+      c.toBlob((b) => resolve(b), "image/png");
+    });
+  useEffect(() => {
+    if (!showReferralPoster || !myReferralCode) return;
+    let url = "", alive = true;
+    const run = () =>
+      drawInviteCard().then((b) => {
+        if (!alive || !b) return;
+        inviteCardBlobRef.current = b;
+        url = URL.createObjectURL(b);
+        setInviteCardUrl(url);
+      });
+    // wait for fonts so Hindi text draws with the right font
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(run).catch(run);
+    return () => { alive = false; if (url) URL.revokeObjectURL(url); setInviteCardUrl(""); };
+  }, [showReferralPoster, myReferralCode, lang, myBadge?.key, inviteFirstName]);
+  const shareInviteCard = async () => {
+    const blob = inviteCardBlobRef.current || (await drawInviteCard());
+    const text = `${t("refCardShareText")} ${shareLink}`;
+    setCardSharing(true);
+    try {
+      const file = blob ? new File([blob], "margshri-invite.png", { type: "image/png" }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text });
+          metaTrack("Share", { content_name: "invite_card" }, true);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      // Laptops / old phones: save the image, then share the link the usual way.
+      if (blob) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "margshri-invite.png";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+      shareApp();
+    } finally {
+      setCardSharing(false);
+    }
   };
 
   // Speed: the Home page needs none of this data, so the big live listeners start
@@ -3737,7 +4045,7 @@ function MargshriApp() {
     if (ownerFilter.day === "tomorrow") return day === today + 86400000;
     return day >= today && day < today + 7 * 86400000;
   };
-  const textMatches = (value, q) => !q.trim() || (value || "").toLowerCase().includes(q.trim().toLowerCase());
+  const textMatches = (value, q) => !q.trim() || matchLevel(q, value) > 0;
   const openRiderPostsForOwner = riderPosts
     .filter(
       (p) =>
@@ -3760,21 +4068,28 @@ function MargshriApp() {
     return "night";
   };
 
+  // Exact matches first; rides from a nearby pickup/drop (same small area) after them.
+  const nearbyIds = new Set();
   const filteredVehicles = vehicles
-    .filter(
-      (v) =>
+    .filter((v) => {
+      if (!(
         v.mode === mode &&
         v.type === search.type &&
         v.seats > 0 &&
         (!v.timestamp || v.timestamp >= Date.now()) &&
-        (search.from === "" || v.from.toLowerCase().includes(search.from.toLowerCase())) &&
-        (search.to === "" ||
-          v.to.toLowerCase().includes(search.to.toLowerCase()) ||
-          (v.stops || []).some((s) => s.name.toLowerCase().includes(search.to.toLowerCase()))) &&
         activeTagFilters.every((tag) => v.tags && v.tags[tag]) &&
         (!timeOfDayFilter || getTimeOfDay(v.timestamp) === timeOfDayFilter)
-    )
+      )) return false;
+      const lf = matchLevel(search.from, v.from);
+      if (!lf) return false;
+      const lt = Math.max(matchLevel(search.to, v.to), ...(v.stops || []).map((st) => matchLevel(search.to, st && st.name)));
+      if (!lt) return false;
+      if (lf === 1 || lt === 1) nearbyIds.add(v.id);
+      return true;
+    })
     .sort((a, b) => {
+      const na = nearbyIds.has(a.id), nb = nearbyIds.has(b.id);
+      if (na !== nb) return na ? 1 : -1;
       if (sortBy === "price") return (a.price || 0) - (b.price || 0);
       if (sortBy === "rating") {
         const ra = getAvgRating(a.owner)?.avg || 0;
@@ -4099,105 +4414,121 @@ function MargshriApp() {
         return (
           <div className="fixed inset-0 flex items-center justify-center p-4" style={{ background: "rgba(27,42,74,0.6)", zIndex: 55 }} onClick={() => setShowReferralPoster(false)}>
             <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl max-h-[92dvh] overflow-y-auto" style={{ background: COLORS.sand }}>
-              {/* poster head */}
-              <div style={{ background: COLORS.night }} className="relative px-6 pt-6 pb-7 text-center">
+              {/* head: thanks + the need */}
+              <div style={{ background: COLORS.night }} className="relative px-6 pt-6 pb-6">
                 <button onClick={() => setShowReferralPoster(false)} style={{ color: "rgba(255,255,255,0.7)" }} className="absolute top-4 right-4" aria-label="close">
                   <X size={20} />
                 </button>
-                <div style={{ background: COLORS.amber }} className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 rotate-[-6deg] shadow-lg">
-                  <Gift size={30} color={COLORS.night} />
+                <div className="flex items-center gap-2 mb-3">
+                  <div style={{ background: COLORS.amber }} className="w-9 h-9 rounded-xl flex items-center justify-center">
+                    <HeartHandshake size={20} color={COLORS.night} />
+                  </div>
+                  <p style={{ color: COLORS.amber }} className="text-sm font-bold">
+                    {inviteFirstName ? t("refThanksName").replace("{name}", inviteFirstName) : t("refThanks")}
+                  </p>
                 </div>
-                <p style={{ color: "white" }} className="text-2xl font-extrabold leading-tight">{t("refPosterTitle")}</p>
-                <p style={{ color: "rgba(255,255,255,0.75)" }} className="text-sm mt-2 leading-relaxed">{t("refPosterSub")}</p>
+                <p style={{ color: "white" }} className="text-[22px] font-extrabold leading-tight">{t("refPosterTitle")}</p>
+                <p style={{ color: "rgba(255,255,255,0.78)" }} className="text-sm mt-2 leading-relaxed">{t("refPosterSub")}</p>
               </div>
 
-              <div className="px-5 pb-5 -mt-4">
-                {/* code ticket */}
-                <div style={{ background: "white", borderColor: COLORS.amber }} className="border-2 border-dashed rounded-2xl px-4 py-3 shadow-sm">
-                  <p style={{ color: COLORS.muted }} className="text-[11px] font-semibold text-center">{t("refYourCode")}</p>
-                  <div className="flex items-center justify-center gap-3 mt-1">
-                    <span style={{ color: COLORS.night, letterSpacing: "0.12em" }} className="text-2xl font-extrabold font-mono">{myReferralCode}</span>
-                    <button
-                      onClick={copyReferralCode}
-                      style={{ background: codeCopied ? "#E6F3F1" : "#FDF1DE", color: codeCopied ? COLORS.teal : COLORS.night }}
-                      className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold"
-                    >
-                      {codeCopied ? <Check size={13} /> : <Copy size={13} />} {codeCopied ? t("refCopied") : t("refCopyCode")}
-                    </button>
-                  </div>
+              <div className="px-5 pb-5 pt-4">
+                {/* the personal card that will be shared */}
+                <div style={{ background: "white", borderColor: COLORS.line }} className="border rounded-2xl p-2 shadow-sm">
+                  {inviteCardUrl ? (
+                    <img src={inviteCardUrl} alt={t("refCardAlt")} className="w-full rounded-xl block" />
+                  ) : (
+                    <div className="w-full rounded-xl flex items-center justify-center" style={{ aspectRatio: "4 / 5", background: "#F1ECE2" }}>
+                      <Loader2 size={22} color={COLORS.muted} className="animate-spin" />
+                    </div>
+                  )}
+                </div>
+                <p style={{ color: COLORS.muted }} className="text-[11px] text-center mt-1.5">{t("refCardNote")}</p>
+
+                <button
+                  onClick={shareInviteCard}
+                  disabled={!inviteCardUrl || cardSharing}
+                  style={{ background: COLORS.night, color: "white" }}
+                  className="w-full rounded-xl py-3 font-bold text-sm mt-3 flex items-center justify-center gap-2 shadow-md disabled:opacity-60"
+                >
+                  <Share size={16} /> {t("refShareCard")}
+                </button>
+                <div className="flex gap-2 mt-2">
+                  <button
+                    onClick={() => { setShowReferralPoster(false); shareApp(); }}
+                    style={{ borderColor: COLORS.line, color: COLORS.night, background: "white" }}
+                    className="flex-1 border rounded-xl py-2.5 text-xs font-bold"
+                  >
+                    {t("refShareLinkOnly")}
+                  </button>
+                  <button
+                    onClick={copyReferralCode}
+                    style={{ borderColor: COLORS.line, color: codeCopied ? COLORS.teal : COLORS.night, background: "white" }}
+                    className="flex-1 border rounded-xl py-2.5 text-xs font-bold flex items-center justify-center gap-1"
+                  >
+                    {codeCopied ? <Check size={13} /> : <Copy size={13} />} {codeCopied ? t("refCopied") : `${myReferralCode}`}
+                  </button>
                 </div>
 
-                {/* progress */}
-                <div className="mt-4">
+                {/* appreciation: what they have already done */}
+                <div style={{ background: "white", borderColor: COLORS.line }} className="border rounded-2xl mt-4 px-4 py-3">
                   <div className="flex items-baseline gap-2">
                     <span style={{ color: COLORS.night }} className="text-3xl font-extrabold">{myReferralCount}</span>
                     <span style={{ color: COLORS.charcoal }} className="text-sm">{t("refJoined")}</span>
                   </div>
-                  <div style={{ background: "#E9E2D3" }} className="h-2.5 rounded-full mt-2 overflow-hidden">
-                    <div style={{ width: `${Math.max(4, pct)}%`, background: COLORS.amber }} className="h-full rounded-full" />
+                  <p style={{ color: COLORS.charcoal }} className="text-xs mt-1 leading-snug">
+                    {myReferralCount > 0 ? t("refImpactThanks") : t("refImpactFirst")}
+                  </p>
+                  <div style={{ background: "#E9E2D3" }} className="h-2 rounded-full mt-3 overflow-hidden">
+                    <div style={{ width: `${Math.max(4, pct)}%`, background: COLORS.teal }} className="h-full rounded-full" />
                   </div>
-                  <p style={{ color: COLORS.muted }} className="text-xs mt-1.5">
+                  <p style={{ color: COLORS.muted }} className="text-[11px] mt-1.5">
                     {nextTier
                       ? t("refNext").replace("{n}", String(nextTier.min - myReferralCount)).replace("{badge}", `${nextTier.emoji} ${t(nextTier.key)}`)
                       : t("refMaxed")}
                   </p>
-                </div>
-
-                {/* badge tiers */}
-                <p style={{ color: COLORS.night }} className="text-xs font-bold mt-4 mb-2">{t("refBadges")}</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {REFERRAL_TIERS.map((tier) => {
-                    const got = myReferralCount >= tier.min;
-                    return (
-                      <div
-                        key={tier.key}
-                        style={{ background: got ? "#FDF1DE" : "white", borderColor: got ? COLORS.amber : COLORS.line, opacity: got ? 1 : 0.75 }}
-                        className="border rounded-xl px-2 py-2.5 text-center"
-                      >
-                        <div className="text-2xl leading-none">{tier.emoji}</div>
-                        <p style={{ color: COLORS.night }} className="text-[11px] font-bold mt-1.5 leading-tight">{t(tier.key)}</p>
-                        <p style={{ color: COLORS.muted }} className="text-[10px] mt-0.5">{tier.min}+</p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {prize && (
-                  <div style={{ background: COLORS.amber, color: COLORS.night }} className="rounded-xl px-3 py-2.5 mt-4 flex items-start gap-2">
-                    <Gift size={16} className="shrink-0 mt-0.5" />
-                    <p className="text-sm font-bold leading-snug">{prize}</p>
+                  <div className="grid grid-cols-3 gap-2 mt-3">
+                    {REFERRAL_TIERS.map((tier) => {
+                      const got = myReferralCount >= tier.min;
+                      return (
+                        <div
+                          key={tier.key}
+                          style={{ background: got ? "#FDF1DE" : "#FAF8F3", borderColor: got ? COLORS.amber : COLORS.line, opacity: got ? 1 : 0.7 }}
+                          className="border rounded-xl px-1.5 py-2 text-center"
+                        >
+                          <div className="text-xl leading-none">{tier.emoji}</div>
+                          <p style={{ color: COLORS.night }} className="text-[10px] font-bold mt-1 leading-tight">{t(tier.key)}</p>
+                          <p style={{ color: COLORS.muted }} className="text-[10px]">{t("refTierPeople").replace("{n}", tier.min)}</p>
+                        </div>
+                      );
+                    })}
                   </div>
-                )}
+                </div>
 
-                {/* leaderboard */}
-                <div style={{ background: "white", borderColor: COLORS.line }} className="border rounded-2xl mt-4 px-4 py-3">
-                  <p style={{ color: COLORS.night }} className="text-xs font-bold flex items-center gap-1.5 mb-2">
-                    <Trophy size={14} color={COLORS.amber} /> {t("refLeaderboard")}
-                  </p>
-                  {board.length === 0 ? (
-                    <p style={{ color: COLORS.muted }} className="text-xs">{t("refLeaderEmpty")}</p>
-                  ) : (
+                {/* community, not competition */}
+                {board.length > 0 && (
+                  <div style={{ background: "white", borderColor: COLORS.line }} className="border rounded-2xl mt-3 px-4 py-3">
+                    <p style={{ color: COLORS.night }} className="text-xs font-bold flex items-center gap-1.5 mb-2">
+                      <HeartHandshake size={14} color={COLORS.teal} /> {t("refLeaderboard")}
+                    </p>
                     <div className="space-y-1.5">
-                      {board.map((row, i) => (
+                      {board.map((row) => (
                         <div key={row.code} className="flex items-center gap-2 text-sm">
-                          <span style={{ color: i === 0 ? COLORS.amber : COLORS.muted }} className="w-5 font-extrabold">{i + 1}</span>
                           <span style={{ color: COLORS.charcoal, fontWeight: row.code === myReferralCode ? 700 : 500 }} className="flex-1 truncate">
-                            {row.name}{row.code === myReferralCode ? " (you)" : ""}
+                            {row.name}{row.code === myReferralCode ? ` (${t("refYou")})` : ""}
                           </span>
-                          <span style={{ color: COLORS.night }} className="font-bold">{row.count}</span>
+                          <span style={{ color: COLORS.muted }} className="text-xs">{t("refHelpedN").replace("{n}", row.count)}</span>
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                <button
-                  onClick={() => { setShowReferralPoster(false); shareApp(); }}
-                  style={{ background: COLORS.night, color: "white" }}
-                  className="w-full rounded-xl py-3 font-bold text-sm mt-4 flex items-center justify-center gap-2 shadow-md"
-                >
-                  <Share size={16} /> {t("refShareBtn")}
-                </button>
+                {prize && (
+                  <p style={{ color: COLORS.muted }} className="text-[11px] text-center mt-3 leading-snug">
+                    {t("refSmallThanks")} {prize}
+                  </p>
+                )}
+
                 <button onClick={() => setShowReferralPoster(false)} style={{ color: COLORS.muted }} className="w-full py-2.5 text-sm font-semibold mt-1">
                   {t("refLater")}
                 </button>
@@ -5078,9 +5409,31 @@ function MargshriApp() {
             {filteredVehicles.map((v, index) => {
               const Icon = VEHICLE_META[v.type].icon;
               const already = requests.find((r) => r.vehicleId === v.id && r.riderName === name && !["cancelled", "rejected"].includes(r.status));
+              const isNear = nearbyIds.has(v.id);
+              const firstNear = isNear && (index === 0 || !nearbyIds.has(filteredVehicles[index - 1].id));
               return (
                 <React.Fragment key={v.id}>
+                {firstNear && (
+                  <div className="lg:col-span-2 mt-1">
+                    <p style={{ color: COLORS.night }} className="text-sm font-extrabold flex items-center gap-1.5">
+                      <MapPin size={15} color={COLORS.amber} /> {t("nearbyHeading")}
+                    </p>
+                    <p style={{ color: COLORS.muted }} className="text-xs mt-0.5 leading-snug">
+                      {index === 0 ? t("nearbyOnlyNote") + " " : ""}{t("nearbyNote")}
+                    </p>
+                    {index === 0 && search.from.trim() && search.to.trim() && !findAlert(search.from, search.to, search.type) && (
+                      <button type="button" onClick={() => requireAuth(() => createRouteAlert(search.from, search.to, search.type))} style={{ color: COLORS.night, borderColor: COLORS.amber, background: "#FDF1DE" }} className="mt-2 text-xs font-bold px-3 py-1.5 rounded-full border">
+                        🔔 {t("alertBtn")}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div id={"veh-" + v.id} style={{ borderColor: v.id === sharedVehicleId ? COLORS.amber : COLORS.line, borderWidth: v.id === sharedVehicleId ? 2 : 1 }} className="bg-white border rounded-2xl p-4 shadow-sm">
+                  {isNear && v.id !== sharedVehicleId && (
+                    <p style={{ background: "#EAF2FB", color: "#2B5A8C" }} className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full mb-2">
+                      <MapPin size={11} /> {t("nearbyBadge")}
+                    </p>
+                  )}
                   {v.id === sharedVehicleId && (
                     <p style={{ background: "#FDF1DE", color: "#8A5A08" }} className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full mb-2">
                       <Share size={11} /> {t("sharedWithYou")}
