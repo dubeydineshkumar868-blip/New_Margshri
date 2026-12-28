@@ -7,6 +7,90 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 
+// ---- Place matching: exact + "aas-paas" (nearby) ----------------------------
+// People write the same place many ways ("Sec-62", "sector62", "Noida Sector 62
+// Electronic City"), and a ride's address is often a nearby landmark rather than
+// the exact spot. matchLevel() returns 2 = exact, 1 = nearby (same small zone),
+// 0 = no match. Keep this block identical in src/App.jsx and api/notify.mjs.
+const PLACE_FIXES = [
+  [/\bgr\.?\s*noida\b/g, "greater noida"],
+  [/\bnoida\s*ext(n|ension)?\b/g, "noida extension"],
+  [/\b(gurgaon|grugram|gurgram|gurugaon)\b/g, "gurugram"],
+  [/\bsec(?:tor)?\s*-?\s*(\d{1,3})([a-z])?\b/g, (m, n, l) => "sector " + n + (l || "")],
+  [/\bcrossing(s)?\s*republi[ck]\b/g, "crossings republik"],
+];
+const normPlace = (s) => {
+  let p = " " + String(s || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f\s-]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  for (const [re, to] of PLACE_FIXES) p = p.replace(re, to);
+  return p.replace(/-/g, " ").replace(/\s+/g, " ").trim();
+};
+// Small zones of places that are a few km apart. Only zones we are sure of.
+const NOIDA_SECTOR_ZONES = [
+  ["n-18", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 26, 27, 28, 29]],
+  ["n-centre", [21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 50, 51, 52, 53, 54, 55, 56]],
+  ["n-62", [57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]],
+  ["n-70s", [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 110, 112, 113, 115]],
+  ["n-44", [42, 43, 44, 45, 46, 47, 48, 49, 82, 92, 93, 99, 100]],
+  ["n-expressway", [94, 104, 105, 106, 107, 108, 125, 126, 127, 128, 129, 130, 131]],
+  ["n-137", [132, 133, 134, 135, 136, 137, 138, 140, 141, 142, 143, 144, 145, 146, 150, 151, 152, 153, 168]],
+  ["n-121", [116, 117, 118, 119, 120, 121, 122, 123]],
+];
+const LANDMARK_ZONES = [
+  ["n-62", /electronic city|fortis|ithum|sector 62 metro|noida 62/],
+  ["n-18", /\batta\b|great india place|\bgip\b|film city|dlf mall of india|mall of india|wave mall|botanical garden metro/],
+  ["n-centre", /city cent(re|er)|botanical|golf course noida|stellar/],
+  ["n-expressway", /\bamity\b|noida expressway|advant|logix|okhla bird/],
+  ["gnw", /greater noida west|noida extension|gaur city|\bgnw\b|ek murti|char murti|gaur chowk|techzone|tech zone|bisrakh|patwari|saundaryam|supertech|galaxy plaza|sector 1 west/],
+  ["gn", /pari chowk|knowledge park|alpha|beta|gamma|swarn nagri|jagat farm|delta|omicron|zeta|\bchi\s*\d|\bphi\s*\d|\bmu\s*\d|\bsigma\b|greater noida/],
+  ["gzb-transhindon", /indirapuram|vaishali|vasundhara|kaushambi|shipra|ahinsa khand|nyay khand|shakti khand|gyan khand|abhay khand|vaibhav khand/],
+  ["gzb-nh24", /crossings republik|vijay nagar|lal kuan|siddharth vihar|pratap vihar/],
+  ["gzb-rne", /raj nagar extension|raj nagar|rne\b/],
+  ["east-delhi", /mayur vihar|laxmi nagar|akshardham|anand vihar|preet vihar|patparganj|nirman vihar|new ashok nagar|kondli|khichripur/],
+  ["gurugram", /gurugram|cyber city|udyog vihar|golf course road|sohna road|manesar|mg road gurugram|huda city/],
+];
+const placeZone = (s) => {
+  const p = normPlace(s);
+  if (!p) return null;
+  for (const [zone, re] of LANDMARK_ZONES) {
+    if (zone === "gn" && /greater noida west|noida extension/.test(p)) continue;
+    if (re.test(p)) return zone;
+  }
+  const sec = p.match(/\bsector (\d{1,3})\b/);
+  if (sec && !/gurugram|dwarka|rohini|faridabad|greater noida/.test(p)) {
+    const n = Number(sec[1]);
+    for (const [zone, list] of NOIDA_SECTOR_ZONES) if (list.includes(n)) return zone;
+  }
+  return null;
+};
+const PLACE_STOP = new Set(["near", "the", "to", "se", "ke", "ka", "ki", "paas", "pass", "road", "rd", "opp", "opposite", "gate", "no", "and", "uttar", "pradesh", "up", "india", "ncr", "delhi ncr"]);
+const placeTokens = (p) => p.split(" ").filter((w) => w && !PLACE_STOP.has(w));
+// A query that names a whole area ("Noida", "GNW", "Ghaziabad") matches every place in it.
+const AREA_ONLY = /^(noida|greater noida|greater noida west|noida extension|gnw|ghaziabad|gurugram|delhi|new delhi|east delhi|faridabad)$/;
+const matchLevel = (query, place) => {
+  const q = normPlace(query);
+  if (!q) return 2;
+  const p = normPlace(place);
+  if (!p) return 0;
+  if (p.includes(q)) return 2;
+  if (AREA_ONLY.test(q)) {
+    if (q === "gnw" || q === "noida extension" || q === "greater noida west") return placeZone(p) === "gnw" ? 2 : 0;
+    if (q === "ghaziabad") return /^gzb/.test(placeZone(p) || "") || p.includes("ghaziabad") ? 2 : 0;
+    if (q === "greater noida") return placeZone(p) === "gn" ? 2 : 0;
+    if (q === "noida") return /^n-/.test(placeZone(p) || "") ? 2 : 0;
+    if (q === "east delhi" || q === "delhi" || q === "new delhi") return placeZone(p) === "east-delhi" ? 1 : 0;
+    return 0;
+  }
+  const qs = q.match(/\bsector (\d{1,3})\b/), ps = p.match(/\bsector (\d{1,3})\b/);
+  const qt = placeTokens(q);
+  if (qt.length && qt.every((w) => p.includes(w))) return 2;
+  if (p.length >= 5 && q.includes(p)) return 2;
+  if (qs && ps && qs[1] === ps[1] && !/gurugram|greater noida/.test(q + " " + p)) return 2;
+  const zq = placeZone(q);
+  if (zq && zq === placeZone(p)) return 1;
+  return 0;
+};
+// -----------------------------------------------------------------------------
+
 const SITE = "https://margshri.in";
 const clip = (s, n) => (String(s || "").length > n ? String(s).slice(0, n - 1) + "…" : String(s || ""));
 
@@ -127,9 +211,7 @@ async function buildNotice(db, caller, type, id) {
     if (v.ownerId !== caller) return null;
     if (!v.createdAt || Date.now() - v.createdAt > 10 * 60 * 1000) return null; // only fresh posts
     if (v.timestamp && v.timestamp < Date.now()) return null;
-    const norm = (x) => String(x || "").trim().toLowerCase();
-    const vFrom = norm(v.from);
-    const vTo = [norm(v.to), ...(v.stops || []).map((st) => norm(st && st.name))];
+    const vTo = [v.to, ...(v.stops || []).map((st) => st && st.name)];
     const now = Date.now();
     const aSnap = await db.collection("routeAlerts").where("type", "==", v.type).get();
     const seen = new Set();
@@ -140,10 +222,9 @@ async function buildNotice(db, caller, type, id) {
       if (a.expiresAt && a.expiresAt < now) return;
       if (a.mode && v.mode && a.mode !== v.mode) return;
       if (a.lastNotifiedAt && now - a.lastNotifiedAt < 3 * 60 * 60 * 1000) return; // max one alert per 3 hours
-      const aFrom = norm(a.from);
-      const aTo = norm(a.to);
-      // Same rule as the app's search box: the ride's place name contains what the rider typed.
-      if (!aFrom || !aTo || !vFrom.includes(aFrom) || !vTo.some((p) => p && p.includes(aTo))) return;
+      // Same rule as the app's search box: exact place or the same nearby area.
+      if (!String(a.from || "").trim() || !String(a.to || "").trim()) return;
+      if (!matchLevel(a.from, v.from) || !vTo.some((p) => p && matchLevel(a.to, p))) return;
       seen.add(a.uid);
       alerts.push({ uid: a.uid, ref: d.ref });
     });
