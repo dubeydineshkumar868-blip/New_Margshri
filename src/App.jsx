@@ -2436,15 +2436,23 @@ function MargshriApp() {
     window.fbq("init", META_PIXEL_ID);
   }, []);
   // One PageView per screen, so /ride and /drive visits are counted separately
-  // Better ad matching: after login, tell the Pixel who this is (it hashes the email
-  // in the browser before sending). Helps Meta link a signup to the ad click.
+  // Better ad matching (Meta "Advanced Matching"): after login, tell the Pixel who this
+  // is. The Pixel hashes (SHA-256) every value in the browser before sending, so Meta
+  // never receives the readable email or phone. Re-runs once the phone number loads.
   useEffect(() => {
     if (!user || !window.fbq) return;
     const pixelId = META_PIXEL_ID || "1799576637777556";
+    const ud = { external_id: user.uid, country: "in" };
+    const em = (user.email || "").trim().toLowerCase();
+    if (em) ud.em = em;
+    const ph = normalizeIndianPhone(myPhone);
+    if (ph) ud.ph = "91" + ph; // Meta wants digits with country code
+    const fn = ((user.displayName || "").trim().split(/\s+/)[0] || "").toLowerCase();
+    if (fn && /^[a-z]+$/.test(fn)) ud.fn = fn;
     try {
-      window.fbq("init", pixelId, { em: (user.email || "").trim().toLowerCase() || undefined, external_id: user.uid });
+      window.fbq("init", pixelId, ud);
     } catch {}
-  }, [user?.uid]);
+  }, [user?.uid, myPhone]);
   const firstPageView = React.useRef(true);
   useEffect(() => {
     // index.html already sends the first PageView the moment the page opens.
@@ -6008,7 +6016,7 @@ function MargshriApp() {
 
             <h3 style={{ color: COLORS.night }} className="font-bold text-base mt-5">Ads and measurement</h3>
             <p>
-              We advertise on Facebook and Instagram. If you fill a Margshri form inside a Meta ad, we receive the name, phone number and answers you give there, and use them only to contact you about Margshri. We do not sell or share them. This website may use the Meta Pixel, which tells Meta when someone who saw our ad visits, signs in or posts a ride, so we can measure our ads. When you are signed in, the Pixel also sends your email in hashed (scrambled) form so Meta can match the visit to an ad; Meta does not receive the readable email from us. You can control ad tracking in your Facebook/Instagram ad settings and your browser settings. To delete your lead details, email us.
+              We advertise on Facebook and Instagram. If you fill a Margshri form inside a Meta ad, we receive the name, phone number and answers you give there, and use them only to contact you about Margshri. We do not sell or share them. This website may use the Meta Pixel, which tells Meta when someone who saw our ad visits, signs in or posts a ride, so we can measure our ads. When you are signed in, the Pixel also sends your email, mobile number and first name in hashed (scrambled) form so Meta can match the visit to an ad; Meta does not receive the readable email, number or name from us. You can control ad tracking in your Facebook/Instagram ad settings and your browser settings. To delete your lead details, email us.
             </p>
 
             <h3 style={{ color: COLORS.night }} className="font-bold text-base mt-5">Children</h3>
