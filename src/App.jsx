@@ -383,8 +383,15 @@ const TRANSLATIONS = {
     complaintsTab: "Complaints",
     blockedTab: "Blocked",
     totalVehicles: "Total vehicles",
-    totalBookings: "Total bookings",
+    totalBookings: "Total bookings (all requests)",
+    ridesCompleted: "Rides completed",
+    ridesCompletedSub: "{n} seats · marked done by driver",
+    ridesDoneUnmarked: "Ride time passed, not marked",
+    ridesDoneUnmarkedSub: "Accepted, probably done. Ask driver to tap Done",
+    ridesUpcomingConfirmed: "Confirmed, upcoming",
+    ridesCancelledDeclined: "Declined / cancelled / no-show",
     openRiderRequests: "Open rider requests",
+    missedRiderRequests: "Missed rider requests (30 days)",
     openComplaints: "Open complaints",
     blockedUsers: "Blocked users",
     totalReviews: "Total reviews",
@@ -508,14 +515,16 @@ const TRANSLATIONS = {
     leadWaTip: "Call first and send WhatsApp only to people who agree. Sending too many in a day gets your number blocked.",
     leadWaLimit: "You have messaged {n} new people today. Stop for today so WhatsApp doesn't block your number. Call instead, or continue tomorrow.",
     rsTitle: "Route summary",
-    rsHint: "Rides in the next 7 days, open rider requests and bookings of the last 30 days, grouped by area. No names or numbers, safe to screenshot.",
+    rsHint: "Rides in the next 7 days, open rider requests, missed requests (time passed, no driver) and bookings of the last 30 days, grouped by area. No names or numbers, safe to screenshot.",
     rsEmpty: "No upcoming rides or open requests yet.",
     rsRoute: "Route",
     rsDrivers: "Drivers",
     rsRides: "Rides (seats)",
     rsFare: "Avg fare/seat",
     rsRiders: "Open requests",
+    rsMissed: "Missed 30d",
     rsBookings: "Bookings 30d",
+    rsDone: "Completed 30d",
     rsAction: "What to do",
     rsMatch: "Match them: call",
     rsNeedRiders: "Needs riders: rider ad",
@@ -934,8 +943,15 @@ const TRANSLATIONS = {
     complaintsTab: "शिकायतें",
     blockedTab: "ब्लॉक किए गए",
     totalVehicles: "कुल वाहन",
-    totalBookings: "कुल बुकिंग्स",
+    totalBookings: "कुल बुकिंग्स (सभी रिक्वेस्ट)",
+    ridesCompleted: "पूरी हुई राइड्स",
+    ridesCompletedSub: "{n} सीटें · ड्राइवर ने पूरा मार्क किया",
+    ridesDoneUnmarked: "समय निकल गया, मार्क नहीं हुई",
+    ridesDoneUnmarkedSub: "स्वीकार थी, शायद पूरी हुई। ड्राइवर से 'पूरा' दबवाएँ",
+    ridesUpcomingConfirmed: "पक्की, आने वाली",
+    ridesCancelledDeclined: "मना / रद्द / नहीं आया",
     openRiderRequests: "खुली यात्री रिक्वेस्ट्स",
+    missedRiderRequests: "छूटी यात्री रिक्वेस्ट (30 दिन)",
     openComplaints: "खुली शिकायतें",
     blockedUsers: "ब्लॉक किए गए यूज़र",
     totalReviews: "कुल समीक्षाएं",
@@ -1059,14 +1075,16 @@ const TRANSLATIONS = {
     leadWaTip: "पहले कॉल करें, जो हाँ कहें सिर्फ़ उन्हें WhatsApp भेजें। एक दिन में बहुत ज़्यादा भेजने पर नंबर ब्लॉक हो जाता है।",
     leadWaLimit: "आज {n} नए लोगों को मैसेज भेज चुके हैं। आज के लिए रुकिए ताकि WhatsApp नंबर ब्लॉक न करे। कॉल करें या कल भेजें।",
     rsTitle: "रूट सारांश",
-    rsHint: "अगले 7 दिन की राइड्स, खुली राइडर रिक्वेस्ट और पिछले 30 दिन की बुकिंग, इलाक़े के हिसाब से। कोई नाम या नंबर नहीं, स्क्रीनशॉट सुरक्षित है।",
+    rsHint: "अगले 7 दिन की राइड्स, खुली राइडर रिक्वेस्ट, छूटी रिक्वेस्ट (समय निकल गया, कोई ड्राइवर नहीं) और पिछले 30 दिन की बुकिंग, इलाक़े के हिसाब से। कोई नाम या नंबर नहीं, स्क्रीनशॉट सुरक्षित है।",
     rsEmpty: "अभी कोई आने वाली राइड या खुली रिक्वेस्ट नहीं है।",
     rsRoute: "रूट",
     rsDrivers: "ड्राइवर",
     rsRides: "राइड्स (सीटें)",
     rsFare: "औसत किराया/सीट",
     rsRiders: "खुली रिक्वेस्ट",
+    rsMissed: "छूटी 30 दिन",
     rsBookings: "बुकिंग 30 दिन",
+    rsDone: "पूरी हुई 30 दिन",
     rsAction: "क्या करें",
     rsMatch: "मिलाएँ: कॉल करें",
     rsNeedRiders: "राइडर चाहिए: राइडर ऐड",
@@ -1243,6 +1261,89 @@ const matchLevel = (query, place) => {
   return 0;
 };
 // -----------------------------------------------------------------------------
+// ---- Place suggestions --------------------------------------------------------
+// Our own list of common pickup/drop points in Noida, Greater Noida, Greater Noida
+// West, Ghaziabad, East Delhi and Gurugram, so drivers and riders pick the same
+// clear name ("Pari Chowk, Greater Noida") instead of odd map names. Format:
+// "Name, Area|extra words people type". Online search (Photon) is only a fallback.
+const NCR_PLACES_RAW = [
+  // Greater Noida West (Noida Extension)
+  "Gaur City 1, Greater Noida West|gaur city noida extension gnw", "Gaur City 2, Greater Noida West|gaur city noida extension gnw",
+  "Gaur Chowk (Ek Murti), Greater Noida West|ek murti gol chakkar gnw", "Char Murti Chowk, Greater Noida West|char murti gnw",
+  "Gaur City Mall, Greater Noida West|gnw", "Techzone 4, Greater Noida West|tech zone gnw", "Bisrakh, Greater Noida West|bisrakh jalalpur gnw",
+  "Supertech Ecovillage 1, Greater Noida West|eco village gnw", "Supertech Ecovillage 2, Greater Noida West|eco village gnw",
+  "Supertech Ecovillage 3, Greater Noida West|eco village gnw", "Galaxy Plaza, Greater Noida West|gnw", "Patwari, Greater Noida West|gnw",
+  "Panchsheel Greens, Greater Noida West|gnw", "Mahagun Mywoods, Greater Noida West|gnw", "Amrapali Leisure Valley, Greater Noida West|gnw",
+  "Nirala Estate, Greater Noida West|gnw", "Cherry County, Greater Noida West|gnw", "Sector 1, Greater Noida West|gnw noida extension",
+  "Sector 16B, Greater Noida West|gnw", "Shahberi, Greater Noida West|gnw", "Haibatpur, Greater Noida West|gnw", "Gaur Saundaryam, Greater Noida West|gnw",
+  "Ace City, Greater Noida West|gnw", "Arihant Arden, Greater Noida West|gnw", "Kisan Chowk, Greater Noida West|gnw",
+  // Greater Noida
+  "Pari Chowk, Greater Noida|pari chowk gr noida", "Alpha 1, Greater Noida", "Alpha 2, Greater Noida", "Beta 1, Greater Noida", "Beta 2, Greater Noida",
+  "Gamma 1, Greater Noida", "Gamma 2, Greater Noida", "Delta 1, Greater Noida", "Delta 2, Greater Noida", "Delta 3, Greater Noida",
+  "Omicron 1, Greater Noida", "Omicron 2, Greater Noida", "Omicron 3, Greater Noida", "Mu 1, Greater Noida", "Mu 2, Greater Noida",
+  "Zeta 1, Greater Noida", "Chi 1, Greater Noida", "Phi 1, Greater Noida", "Sigma 1, Greater Noida", "Swarn Nagri, Greater Noida",
+  "Knowledge Park 1, Greater Noida|kp 1", "Knowledge Park 2, Greater Noida|kp 2", "Knowledge Park 3, Greater Noida|kp 3", "Knowledge Park 5, Greater Noida|kp 5",
+  "Jagat Farm, Greater Noida", "Kasna, Greater Noida", "Surajpur, Greater Noida", "Greater Noida Depot Metro|depot", "India Expo Mart, Greater Noida|expo",
+  "Sharda University, Greater Noida", "Galgotias University, Greater Noida", "GNIOT, Greater Noida", "Dadri, Greater Noida", "Ecotech 3, Greater Noida",
+  // Noida landmarks
+  "Sector 62, Noida|electronic city sec 62", "Electronic City Metro, Sector 62, Noida|sec 62", "Fortis Hospital, Sector 62, Noida|sec 62",
+  "Sector 63, Noida|sec 63", "Sector 59, Noida", "Sector 58, Noida", "Sector 64, Noida", "Sector 65, Noida",
+  "Sector 18 (Atta Market), Noida|sec 18 atta", "Noida City Centre Metro, Sector 32|city center", "Botanical Garden Metro, Noida|sector 38",
+  "Film City, Sector 16A, Noida", "Sector 15 Metro, Noida", "Sector 16 Metro, Noida", "Golf Course Metro, Noida", "Sector 50, Noida", "Sector 51, Noida",
+  "Sector 52 Metro, Noida", "Sector 76, Noida", "Sector 78, Noida", "Sector 44, Noida", "Mahamaya Flyover, Noida", "Sector 71, Noida", "Sector 70, Noida",
+  "Sector 93, Noida", "Sector 104, Noida", "Sector 125 (Amity), Noida|amity university", "Sector 126, Noida", "Sector 127, Noida", "Sector 128, Noida",
+  "Sector 132, Noida", "Sector 135, Noida", "Sector 137, Noida", "Sector 142, Noida", "Sector 143, Noida", "Sector 144, Noida", "Sector 150, Noida",
+  "Sector 168, Noida", "Sector 120, Noida", "Sector 121, Noida", "Sector 119, Noida", "Sector 122, Noida", "Sector 75, Noida", "Sector 137 Metro, Noida",
+  "Pari Chowk Metro, Greater Noida", "Noida Sector 2, Noida", "Sector 3, Noida", "Sector 6, Noida", "Sector 8, Noida", "Sector 10, Noida", "Sector 12, Noida",
+  "Sector 22, Noida", "Sector 27, Noida", "Sector 29, Noida", "Sector 34, Noida", "Sector 37, Noida", "Sector 41, Noida", "Sector 45, Noida", "Sector 46, Noida",
+  "Sector 49, Noida", "Sector 53, Noida", "Sector 55, Noida", "Sector 57, Noida", "Sector 61, Noida", "Sector 66, Noida", "Sector 67, Noida", "Sector 72, Noida",
+  "Sector 73, Noida", "Sector 74, Noida", "Sector 77, Noida", "Sector 79, Noida", "Sector 82, Noida", "Sector 99, Noida", "Sector 100, Noida", "Sector 105, Noida",
+  "Sector 107, Noida", "Sector 108, Noida", "Sector 110, Noida", "Sector 115, Noida", "Sector 116, Noida", "Sector 117, Noida", "Sector 118, Noida",
+  "Hoshiyarpur, Sector 51, Noida", "Khoda Colony, Noida|khora", "Chhalera, Noida", "Mamura, Noida", "Bhangel, Noida", "Parthala Chowk, Noida",
+  // Ghaziabad
+  "Indirapuram, Ghaziabad", "Shakti Khand, Indirapuram", "Niti Khand, Indirapuram", "Ahinsa Khand, Indirapuram", "Gyan Khand, Indirapuram",
+  "Nyay Khand, Indirapuram", "Abhay Khand, Indirapuram", "Vaibhav Khand, Indirapuram", "Shipra Mall, Indirapuram", "Vaishali Metro, Ghaziabad",
+  "Vaishali Sector 4, Ghaziabad", "Vasundhara, Ghaziabad", "Kaushambi Metro, Ghaziabad", "Raj Nagar Extension, Ghaziabad|rne",
+  "Crossings Republik, Ghaziabad|crossing republic", "Vijay Nagar, Ghaziabad", "Lal Kuan, Ghaziabad", "Mohan Nagar, Ghaziabad",
+  "Ghaziabad Railway Station", "Old Bus Stand, Ghaziabad", "New Bus Stand, Ghaziabad", "Dasna, Ghaziabad", "Shastri Nagar, Ghaziabad",
+  "Govindpuram, Ghaziabad", "Pratap Vihar, Ghaziabad", "Sahibabad, Ghaziabad", "Shalimar Garden, Ghaziabad", "Kavi Nagar, Ghaziabad",
+  "Raj Nagar, Ghaziabad", "Nehru Nagar, Ghaziabad", "Siddharth Vihar, Ghaziabad", "Noor Nagar, Ghaziabad", "Muradnagar, Ghaziabad", "Modinagar, Ghaziabad",
+  // Delhi
+  "Akshardham Metro, Delhi", "Mayur Vihar Phase 1, Delhi", "Mayur Vihar Phase 3, Delhi", "Anand Vihar ISBT, Delhi", "Laxmi Nagar, Delhi",
+  "Preet Vihar, Delhi", "Patparganj, Delhi", "New Ashok Nagar, Delhi", "Kalindi Kunj, Delhi", "Nehru Place, Delhi", "Connaught Place, Delhi|cp",
+  "New Delhi Railway Station", "Kashmere Gate ISBT, Delhi", "Sarai Kale Khan ISBT, Delhi", "Hazrat Nizamuddin Station, Delhi", "Okhla, Delhi",
+  "Saket, Delhi", "Dwarka, Delhi", "Rohini, Delhi", "Lajpat Nagar, Delhi", "IGI Airport Terminal 1, Delhi|airport", "IGI Airport Terminal 3, Delhi|airport",
+  // Gurugram
+  "Cyber City, Gurugram|gurgaon", "Udyog Vihar, Gurugram|gurgaon", "Golf Course Road, Gurugram|gurgaon", "Sohna Road, Gurugram|gurgaon",
+  "Millennium City Centre Metro, Gurugram|huda city centre gurgaon", "IFFCO Chowk, Gurugram|gurgaon", "MG Road, Gurugram|gurgaon", "Manesar, Gurugram|gurgaon",
+  // Faridabad and nearby towns
+  "Faridabad", "Badarpur, Delhi", "Hapur", "Meerut", "Garhmukteshwar", "Bulandshahr", "Aligarh", "Khurja", "Jewar", "Noida International Airport, Jewar",
+  // Long trips
+  "Agra", "Mathura", "Vrindavan", "Jaipur", "Lucknow", "Kanpur", "Dehradun", "Haridwar", "Rishikesh", "Chandigarh", "Moradabad", "Bareilly", "Varanasi", "Prayagraj",
+];
+const NCR_PLACES = NCR_PLACES_RAW.map((s) => {
+  const [label, extra = ""] = s.split("|");
+  return { label, key: normPlace(label + " " + extra) };
+});
+const POPULAR_PLACES = ["Gaur City 1, Greater Noida West", "Sector 62, Noida", "Pari Chowk, Greater Noida", "Indirapuram, Ghaziabad", "Sector 18 (Atta Market), Noida", "Noida City Centre Metro, Sector 32"];
+const suggestPlaces = (q, max = 6) => {
+  const n = normPlace(q);
+  if (!n) return [];
+  const words = n.split(" ").filter(Boolean);
+  const scored = [];
+  for (const p of NCR_PLACES) {
+    const lab = normPlace(p.label);
+    let score = 0;
+    if (lab.startsWith(n)) score = 4;
+    else if (p.key.split(" ").some((w) => w.startsWith(n))) score = 3;
+    else if (words.every((w) => p.key.split(" ").some((k) => k.startsWith(w)))) score = 2;
+    else if (p.key.includes(n)) score = 1;
+    if (score) scored.push([score, p.label.length, p.label]);
+  }
+  scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  return scored.slice(0, max).map((x) => x[2]);
+};
+// -------------------------------------------------------------------------------
 // Fare caps: Margshri is cost-sharing, not a taxi. A city ride's petrol share rarely passes ₹150/seat.
 const MAX_FARE_LOCAL = 150;
 const MAX_FARE_OUTSTATION = 2500;
@@ -1592,62 +1693,111 @@ const OAUTH_RETURN = (() => {
 })();
 
 function LocationInput({ value, onChange, placeholder }) {
-  const [suggestions, setSuggestions] = useState([]);
+  const [local, setLocal] = useState([]);
+  const [online, setOnline] = useState([]);
   const [open, setOpen] = useState(false);
   const timeoutRef = React.useRef(null);
+  const reqRef = React.useRef(0);
+
+  // Online fallback (Photon, built for type-ahead), biased to Noida/NCR, India only.
+  const searchOnline = (val, localCount) => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    if (val.trim().length < 3 || localCount >= 4) { setOnline([]); return; }
+    const id = ++reqRef.current;
+    timeoutRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(val)}&limit=8&lang=en&lat=28.58&lon=77.38`);
+        const data = await res.json();
+        if (id !== reqRef.current) return;
+        const seen = new Set();
+        const out = [];
+        for (const f of data.features || []) {
+          const p = f.properties || {};
+          if (p.countrycode !== "IN" || !p.name) continue;
+          const area = p.district || p.locality || p.city || p.county || p.state || "";
+          const city = p.city && p.city !== area ? p.city : "";
+          const label = [p.name, area !== p.name ? area : "", city].filter(Boolean).join(", ");
+          const k = label.toLowerCase();
+          if (seen.has(k)) continue;
+          seen.add(k);
+          out.push(label);
+          if (out.length >= 4) break;
+        }
+        setOnline(out);
+      } catch {
+        setOnline([]);
+      }
+    }, 450);
+  };
 
   const handleChange = (e) => {
     const val = e.target.value;
     onChange(val);
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    if (val.trim().length < 3) {
-      setSuggestions([]);
-      return;
-    }
-    timeoutRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(val)}`
-        );
-        const data = await res.json();
-        setSuggestions(data);
-        setOpen(true);
-      } catch {
-        setSuggestions([]);
-      }
-    }, 400);
+    const loc = val.trim() ? suggestPlaces(val) : POPULAR_PLACES;
+    setLocal(loc);
+    setOpen(true);
+    searchOnline(val, loc.length);
   };
 
-  const selectSuggestion = (s) => {
-    const parts = s.display_name.split(",");
-    const short = parts.length > 1 ? `${parts[0].trim()}, ${parts[1].trim()}` : parts[0].trim();
-    onChange(short);
+  const pick = (label) => {
+    onChange(label);
     setOpen(false);
-    setSuggestions([]);
+    setOnline([]);
   };
+
+  const onFocus = () => {
+    setLocal(value && value.trim() ? suggestPlaces(value) : POPULAR_PLACES);
+    setOpen(true);
+  };
+
+  const onlineOnly = online.filter((o) => !local.some((l) => l.toLowerCase() === o.toLowerCase()));
+  const showList = open && (local.length > 0 || onlineOnly.length > 0);
 
   return (
     <div className="relative">
       <input
         value={value}
         onChange={handleChange}
-        onFocus={() => suggestions.length && setOpen(true)}
+        onFocus={onFocus}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder={placeholder}
+        autoComplete="off"
         style={{ borderColor: COLORS.line }}
         className="border rounded-lg px-3 py-2 text-sm outline-none w-full"
       />
-      {open && suggestions.length > 0 && (
-        <div style={{ borderColor: COLORS.line }} className="absolute z-20 top-full left-0 right-0 bg-white border rounded-lg mt-1 shadow-lg max-h-48 overflow-y-auto">
-          {suggestions.map((s, i) => (
+      {showList && (
+        <div style={{ borderColor: COLORS.line }} className="absolute z-20 top-full left-0 right-0 bg-white border rounded-lg mt-1 shadow-lg max-h-60 overflow-y-auto">
+          {!(value || "").trim() && (
+            <p style={{ color: COLORS.muted }} className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wide">Popular</p>
+          )}
+          {local.map((label) => {
+            const [main, ...rest] = label.split(", ");
+            return (
+              <button
+                key={"l" + label}
+                type="button"
+                onMouseDown={() => pick(label)}
+                style={{ color: COLORS.charcoal, borderColor: COLORS.line }}
+                className="flex items-start gap-2 w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-gray-50"
+              >
+                <MapPin size={14} color={COLORS.amber} className="shrink-0 mt-0.5" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold truncate">{main}</span>
+                  {rest.length > 0 && <span style={{ color: COLORS.muted }} className="block text-[11px] truncate">{rest.join(", ")}</span>}
+                </span>
+              </button>
+            );
+          })}
+          {onlineOnly.map((label) => (
             <button
-              key={i}
+              key={"o" + label}
               type="button"
-              onMouseDown={() => selectSuggestion(s)}
+              onMouseDown={() => pick(label)}
               style={{ color: COLORS.charcoal, borderColor: COLORS.line }}
-              className="block w-full text-left px-3 py-2 text-xs border-b last:border-b-0 hover:bg-gray-50"
+              className="flex items-start gap-2 w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-gray-50"
             >
-              {s.display_name}
+              <Search size={13} color={COLORS.muted} className="shrink-0 mt-0.5" />
+              <span className="text-xs">{label}</span>
             </button>
           ))}
         </div>
@@ -3304,7 +3454,7 @@ function MargshriApp() {
     const row = (from, to) => {
       const a = routeArea(from), b = routeArea(to);
       const key = `${a} → ${b}`;
-      if (!rows[key]) rows[key] = { key, from: a, to: b, drivers: new Set(), fares: {}, rides: 0, seats: 0, riders: 0, bookings: 0 };
+      if (!rows[key]) rows[key] = { key, from: a, to: b, drivers: new Set(), fares: {}, rides: 0, seats: 0, riders: 0, missed: 0, bookings: 0, done: 0 };
       return rows[key];
     };
     vehicles.forEach((v) => {
@@ -3318,13 +3468,19 @@ function MargshriApp() {
     });
     riderPosts.forEach((rp) => {
       if (rp.status !== "open") return;
-      if (rp.timestamp && rp.timestamp < now - 12 * 60 * 60 * 1000) return;
+      if (rp.timestamp && rp.timestamp < now - 12 * 60 * 60 * 1000) {
+        // The time passed and no driver took it: a rider we lost on this route.
+        if (rp.timestamp >= monthAgo) row(rp.from, rp.to).missed++;
+        return;
+      }
       row(rp.from, rp.to).riders++;
     });
     requests.forEach((rq) => {
       if (rq.status === "rejected" || rq.status === "cancelled") return;
       if ((rq.createdAt || rq.rideTimestamp || 0) < monthAgo) return;
-      row(rq.from, rq.to).bookings++;
+      const rr = row(rq.from, rq.to);
+      rr.bookings++;
+      if (rq.status === "completed") rr.done++;
     });
     return Object.values(rows)
       .map((r) => {
@@ -3333,11 +3489,11 @@ function MargshriApp() {
         const fareMin = fl.length ? Math.min(...fl) : 0;
         const fareMax = fl.length ? Math.max(...fl) : 0;
         const fareAvg = fl.length ? Math.round(fl.reduce((x, y) => x + y, 0) / fl.length) : 0;
-        const signal = drivers > 0 && r.riders > 0 ? "match" : drivers > 0 ? "needRiders" : r.riders > 0 ? "needDrivers" : "quiet";
+        const signal = drivers > 0 && r.riders > 0 ? "match" : drivers > 0 ? "needRiders" : r.riders > 0 || r.missed > 0 ? "needDrivers" : "quiet";
         return { ...r, drivers, signal, fareMin, fareMax, fareAvg };
       })
-      .filter((r) => r.rides || r.riders || r.bookings)
-      .sort((a, b) => b.drivers + b.riders - (a.drivers + a.riders) || b.rides - a.rides);
+      .filter((r) => r.rides || r.riders || r.missed || r.bookings)
+      .sort((a, b) => b.drivers + b.riders + b.missed - (a.drivers + a.riders + a.missed) || b.rides - a.rides);
   }, [isAdminUser, vehicles, riderPosts, requests]);
 
   const NotifBanner = () =>
@@ -6486,15 +6642,21 @@ function MargshriApp() {
               {[
                 { label: t("totalVehicles"), value: vehicles.length },
                 { label: t("totalBookings"), value: requests.length },
-                { label: t("openRiderRequests"), value: riderPosts.filter((p) => p.status === "open").length },
+                { label: t("ridesCompleted"), value: requests.filter((r) => r.status === "completed").length, sub: t("ridesCompletedSub").replace("{n}", requests.filter((r) => r.status === "completed").reduce((a, r) => a + (Number(r.seats) || 1), 0)), tone: "teal" },
+                { label: t("ridesDoneUnmarked"), value: requests.filter((r) => r.status === "accepted" && r.rideTimestamp && r.rideTimestamp < Date.now()).length, sub: t("ridesDoneUnmarkedSub") },
+                { label: t("ridesUpcomingConfirmed"), value: requests.filter((r) => r.status === "accepted" && (!r.rideTimestamp || r.rideTimestamp >= Date.now())).length },
+                { label: t("ridesCancelledDeclined"), value: requests.filter((r) => ["rejected", "cancelled", "noshow"].includes(r.status)).length },
+                { label: t("openRiderRequests"), value: riderPosts.filter((p) => p.status === "open" && (!p.timestamp || p.timestamp >= Date.now() - 12 * 60 * 60 * 1000)).length },
+                { label: t("missedRiderRequests"), value: riderPosts.filter((p) => p.status === "open" && p.timestamp && p.timestamp < Date.now() - 12 * 60 * 60 * 1000 && p.timestamp >= Date.now() - 30 * 24 * 60 * 60 * 1000).length },
                 { label: t("openComplaints"), value: complaints.filter((c) => c.status === "open").length },
                 { label: t("blockedUsers"), value: blockedUsers.length },
                 { label: t("totalReviews"), value: reviews.length },
                 { label: t("totalUsers"), value: allUsers.length },
               ].map((s, i) => (
-                <div key={i} style={{ borderColor: COLORS.line }} className="bg-white border shadow-sm rounded-xl p-4 text-center">
-                  <p style={{ color: COLORS.night }} className="text-2xl font-bold">{s.value}</p>
+                <div key={i} style={{ borderColor: s.tone === "teal" ? COLORS.teal : COLORS.line, background: s.tone === "teal" ? "#EEF7F5" : "white" }} className="border shadow-sm rounded-xl p-4 text-center">
+                  <p style={{ color: s.tone === "teal" ? COLORS.teal : COLORS.night }} className="text-2xl font-bold">{s.value}</p>
                   <p style={{ color: COLORS.muted }} className="text-xs mt-1">{s.label}</p>
+                  {s.sub && <p style={{ color: COLORS.muted }} className="text-[10px] mt-0.5 leading-tight">{s.sub}</p>}
                 </div>
               ))}
             </div>
@@ -6516,12 +6678,14 @@ function MargshriApp() {
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsRides")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsFare")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsRiders")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsMissed")}</th>
                         <th className="py-1.5 px-2 font-semibold text-center">{t("rsBookings")}</th>
+                        <th className="py-1.5 px-2 font-semibold text-center">{t("rsDone")}</th>
                         <th className="py-1.5 pl-2 font-semibold">{t("rsAction")}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {routeSummary.slice(0, 20).map((r) => {
+                      {routeSummary.slice(0, 30).map((r) => {
                         const sig = {
                           match: { bg: "#E3F3EF", fg: COLORS.teal, label: t("rsMatch") },
                           needRiders: { bg: "#FDF1DE", fg: "#8A5A0B", label: t("rsNeedRiders") },
@@ -6544,7 +6708,9 @@ function MargshriApp() {
                               )}
                             </td>
                             <td className="py-2 px-2 text-center font-bold">{r.riders}</td>
+                            <td style={{ color: r.missed ? COLORS.coral : COLORS.charcoal }} className="py-2 px-2 text-center font-bold">{r.missed}</td>
                             <td className="py-2 px-2 text-center">{r.bookings}</td>
+                            <td style={{ color: r.done ? COLORS.teal : COLORS.charcoal }} className="py-2 px-2 text-center font-bold">{r.done}</td>
                             <td className="py-2 pl-2">
                               <span style={{ background: sig.bg, color: sig.fg }} className="text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap">{sig.label}</span>
                             </td>
