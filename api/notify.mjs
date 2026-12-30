@@ -303,11 +303,22 @@ async function sendTo(db, uid, notice, type, id) {
   if (!tokens.length) return 0;
   const { title, body: text } = wording(notice, tokData.lang);
 
+  // Bookings matter most: they vibrate harder and stay on screen until tapped.
+  const urgent = ["newRequest", "newBooking", "accepted", "rejected", "ownerCancelled", "riderCancelled"].includes(notice.key);
   const result = await getMessaging().sendEachForMulticast({
     tokens,
     notification: { title, body: text },
     webpush: {
-      notification: { icon: `${SITE}/icon-192.png`, badge: `${SITE}/icon-192.png`, tag: `${type}-${id}`, data: { link: notice.link } },
+      headers: { Urgency: urgent ? "high" : "normal", TTL: "86400" },
+      notification: {
+        icon: `${SITE}/icon-192.png`,
+        badge: `${SITE}/icon-192.png`,
+        tag: `${type}-${id}`,
+        renotify: true,
+        requireInteraction: urgent,
+        vibrate: urgent ? [400, 150, 400, 150, 400] : [200],
+        data: { link: notice.link },
+      },
       fcmOptions: { link: `${SITE}${notice.link}` },
     },
   });
