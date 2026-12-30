@@ -113,6 +113,8 @@ const TEXT = {
     offer: ["A ride has been offered to you", "{owner} offered a ride on {route} at ₹{price} per seat."],
     message: ["New message from {sender}", "{text}"],
     routeAlert: ["New ride on your route", "{owner} is going {route} on {time}{more} · ₹{price} per seat. Book before the seats fill up."],
+    remind: ["A rider is waiting for your answer", "{rider} is still waiting on {route} ({seats} seat) · ₹{fare}. Please accept or decline in the app."],
+    test: ["Margshri alerts are working ✅", "You will get an alert like this when someone requests a seat, confirms your booking or sends a message."],
   },
   hi: {
     newRequest: ["नई सीट रिक्वेस्ट", "{rider} ने {route} पर {seats} सीट माँगी है · ₹{fare} प्रति सीट"],
@@ -124,6 +126,8 @@ const TEXT = {
     offer: ["आपको राइड ऑफ़र मिला है", "{owner} ने {route} के लिए ₹{price} प्रति सीट पर राइड ऑफ़र की है।"],
     message: ["{sender} का नया संदेश", "{text}"],
     routeAlert: ["आपके रूट पर नई राइड", "{owner} {time}{more} को {route} जा रहे हैं · ₹{price} प्रति सीट। सीटें भरने से पहले बुक करें।"],
+    remind: ["राइडर आपके जवाब का इंतज़ार कर रहा है", "{rider} अभी भी {route} ({seats} सीट) · ₹{fare} पर इंतज़ार कर रहे हैं। कृपया ऐप में स्वीकार या मना करें।"],
+    test: ["Margshri अलर्ट चालू हैं ✅", "जब कोई सीट माँगेगा, आपकी बुकिंग पक्की होगी या मैसेज आएगा, तो ऐसा ही अलर्ट आएगा।"],
   },
 };
 const MORE = { en: " (+{n} more days)", hi: " (+{n} और दिन)" };
@@ -131,6 +135,26 @@ const fill = (str, vars) => str.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""))
 
 // Works out who gets the notification and what happened. Returns null when nothing should be sent.
 async function buildNotice(db, caller, type, id) {
+  if (type === "request_remind") {
+    // The rider taps "remind the driver": once per 30 minutes, only while still pending.
+    const reqRef = db.collection("requests").doc(id);
+    const reqSnap = await reqRef.get();
+    if (!reqSnap.exists) return null;
+    const r = reqSnap.data();
+    if (r.riderId !== caller || r.status !== "pending") return null;
+    if (r.remindedAt && Date.now() - r.remindedAt < 30 * 60 * 1000) return null;
+    const vSnap = r.vehicleId ? await db.collection("vehicles").doc(r.vehicleId).get() : null;
+    const ownerId = vSnap && vSnap.exists ? vSnap.data().ownerId : null;
+    if (!ownerId || ownerId === caller) return null;
+    await reqRef.update({ remindedAt: Date.now() }).catch(() => {});
+    return {
+      to: ownerId,
+      key: "remind",
+      vars: { rider: clip(r.riderName, 30), route: `${clip(r.from, 40)} → ${clip(r.to, 40)}`, seats: Number(r.seats) || 1, fare: r.fare ?? "" },
+      link: "/drive",
+    };
+  }
+
   if (type === "request_new" || type === "request_update") {
     const reqSnap = await db.collection("requests").doc(id).get();
     if (!reqSnap.exists) return null;
@@ -269,7 +293,17 @@ export default async function handler(req, res) {
   }
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
   const { type, id } = body;
-  if (!["request_new", "request_update", "offer", "message", "vehicle_new"].includes(type) || typeof id !== "string" || !id || id.length > 128 || id.includes("/")) {
+  if (type === "test") {
+    // "Send me a test alert": only ever to the caller's own phones.
+    const db0 = getFirestore();
+    try {
+      const n = await sendTo(db0, caller, { key: "test", vars: {}, link: "/" }, "test", String(Date.now()));
+      return res.status(200).json({ sent: n });
+    } catch {
+      return res.status(500).json({ error: "send" });
+    }
+  }
+  if (!["request_new", "request_update", "request_remind", "offer", "message", "vehicle_new"].includes(type) || typeof id !== "string" || !id || id.length > 128 || id.includes("/")) {
     return res.status(400).json({ error: "bad request" });
   }
 
@@ -304,7 +338,7 @@ async function sendTo(db, uid, notice, type, id) {
   const { title, body: text } = wording(notice, tokData.lang);
 
   // Bookings matter most: they vibrate harder and stay on screen until tapped.
-  const urgent = ["newRequest", "newBooking", "accepted", "rejected", "ownerCancelled", "riderCancelled"].includes(notice.key);
+  const urgent = ["newRequest", "newBooking", "accepted", "rejected", "ownerCancelled", "riderCancelled", "test", "remind"].includes(notice.key);
   const result = await getMessaging().sendEachForMulticast({
     tokens,
     notification: { title, body: text },
