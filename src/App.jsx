@@ -142,6 +142,40 @@ const TRANSLATIONS = {
     refHelpedN: "{n} joined",
     refSmallThanks: "A small thank-you from Margshri:",
     refCardShareText: "I'm on Margshri, a free carpool app for Noida, Greater Noida West and Ghaziabad. If you travel the same way, join here:",
+    baNewRequest: "New seat request!",
+    baNewBooking: "New booking on your ride!",
+    baConfirmed: "Your seat is confirmed!",
+    baDeclined: "The driver could not take this booking",
+    baSeats: "seat(s)",
+    baDriverHint: "Please accept or decline quickly. The rider is waiting, and a fast reply gets you more bookings.",
+    baDriverInstantHint: "This seat is already booked (instant booking). Please be on time at the pickup point.",
+    baRiderOkHint: "Call the driver once to confirm the exact pickup point and time.",
+    baRiderNoHint: "Don't worry, check other rides on your route or post a ride request.",
+    baOpenAccept: "Open & accept",
+    baSeeBooking: "See booking",
+    baCallDriver: "Call driver",
+    baMyBookings: "My bookings",
+    baFindOther: "Find another ride",
+    baClose: "Close",
+    notifIsOn: "Booking alerts are on for this phone.",
+    notifTestBtn: "Send test alert",
+    notifTestSent: "Test alert sent. You should see it in a few seconds ✅",
+    notifTestFail: "The test alert could not reach this phone. Turn notifications off and on again, then retry.",
+    notifOffTitle: "Booking alerts are off on this phone",
+    notifHelpBlocked: "You will not hear about seat requests or confirmations.\nTo turn on: tap the lock icon (or ⋮) next to margshri.in → Site settings → Notifications → Allow.\nApp on home screen: long-press the Margshri icon → App info → Notifications → On.\nAlso keep Chrome's battery use 'Unrestricted' so alerts come on time.",
+    notifHelpInapp: "Alerts don't work inside the Facebook / Instagram browser. Open Margshri in Chrome to get booking alerts.",
+    notifHelpIos: "On iPhone, alerts work only from the home-screen app. Tap Share → 'Add to Home Screen', open Margshri from there and turn on alerts.",
+    notifOpenChrome: "Open in Chrome",
+    notifRecheck: "I've allowed it, check again",
+    notifAskDriverTitle: "Get an alert when a rider books?",
+    notifAskDriverBody: "Your ride is posted. Turn on alerts so you hear immediately when someone requests a seat. Riders book the driver who answers first.",
+    notifAskRiderTitle: "Get an alert when the driver confirms?",
+    notifAskRiderBody: "Your request is sent. Turn on alerts so you know the moment your seat is confirmed.",
+    notifAskYes: "Yes, turn on alerts",
+    baWaiting: "{n} rider(s) are waiting for your answer",
+    nudgeDriverHint: "The driver hasn't answered yet. They may have missed the alert, so send them a quick WhatsApp.",
+    nudgeDriverBtn: "Remind driver on WhatsApp",
+    nudgeDriverMsg: "Namaste! I have requested {seats} seat(s) on your Margshri ride {route} ({time}). Please open the app and accept or decline: https://margshri.in/drive",
     nearbyHeading: "Nearby rides",
     nearbyOnlyNote: "No ride on your exact route yet.",
     nearbyNote: "Pickup or drop is in the same area as yours, not the exact address. Check the route and ask the driver before booking.",
@@ -155,6 +189,15 @@ const TRANSLATIONS = {
     adminPanel: "Admin Panel",
     addPhone: "+ Add phone",
     usersTotal: "Total users",
+    usersAlertsOn: "Alerts on (users)",
+    usersAlertsOnSub: "{b} blocked / can't · {n} not asked yet",
+    notifLabel_on: "alerts on",
+    notifLabel_off: "alerts not on",
+    notifLabel_blocked: "blocked",
+    notifLabel_inapp: "FB browser",
+    notifLabel_ios_browser: "iPhone browser",
+    notifLabel_unsupported: "not supported",
+    notifLabel_checking: "",
     usersWithPhone: "with mobile",
     noPhoneYet: "No mobile yet",
     referredByLabel: "Joined via",
@@ -702,6 +745,40 @@ const TRANSLATIONS = {
     refHelpedN: "{n} जुड़े",
     refSmallThanks: "Margshri की ओर से छोटा सा धन्यवाद:",
     refCardShareText: "मैं Margshri पर हूँ, नोएडा, ग्रेटर नोएडा वेस्ट और गाज़ियाबाद के लिए मुफ़्त कारपूल ऐप। अगर आप भी इसी रास्ते जाते हैं, तो यहाँ जुड़िए:",
+    baNewRequest: "नई सीट रिक्वेस्ट आई है!",
+    baNewBooking: "आपकी राइड पर नई बुकिंग!",
+    baConfirmed: "आपकी सीट पक्की हो गई!",
+    baDeclined: "ड्राइवर यह बुकिंग नहीं ले पाए",
+    baSeats: "सीट",
+    baDriverHint: "जल्दी स्वीकार या मना करें। राइडर इंतज़ार कर रहा है, और जल्दी जवाब देने से आपको ज़्यादा बुकिंग मिलती हैं।",
+    baDriverInstantHint: "यह सीट पक्की हो चुकी है (इंस्टेंट बुकिंग)। पिकअप पॉइंट पर समय से पहुँचें।",
+    baRiderOkHint: "ड्राइवर को एक बार कॉल करके पिकअप की सही जगह और समय पक्का कर लें।",
+    baRiderNoHint: "चिंता न करें, अपने रूट की दूसरी राइड देखें या राइड रिक्वेस्ट डालें।",
+    baOpenAccept: "खोलें और स्वीकार करें",
+    baSeeBooking: "बुकिंग देखें",
+    baCallDriver: "ड्राइवर को कॉल करें",
+    baMyBookings: "मेरी बुकिंग",
+    baFindOther: "दूसरी राइड देखें",
+    baClose: "बंद करें",
+    notifIsOn: "इस फ़ोन पर बुकिंग अलर्ट चालू हैं।",
+    notifTestBtn: "टेस्ट अलर्ट भेजें",
+    notifTestSent: "टेस्ट अलर्ट भेज दिया। कुछ सेकंड में दिखना चाहिए ✅",
+    notifTestFail: "टेस्ट अलर्ट इस फ़ोन तक नहीं पहुँचा। नोटिफ़िकेशन बंद करके फिर चालू करें और दोबारा कोशिश करें।",
+    notifOffTitle: "इस फ़ोन पर बुकिंग अलर्ट बंद हैं",
+    notifHelpBlocked: "सीट रिक्वेस्ट या पक्की बुकिंग की ख़बर नहीं मिलेगी।\nचालू करने के लिए: margshri.in के पास ताले (🔒) या ⋮ पर दबाएँ → Site settings → Notifications → Allow.\nहोम स्क्रीन ऐप हो तो: Margshri आइकन को दबाकर रखें → App info → Notifications → On.\nChrome की बैटरी सेटिंग 'Unrestricted' रखें, ताकि अलर्ट समय पर आएँ।",
+    notifHelpInapp: "Facebook / Instagram के अंदर वाले ब्राउज़र में अलर्ट नहीं आते। बुकिंग अलर्ट के लिए Margshri को Chrome में खोलें।",
+    notifHelpIos: "iPhone पर अलर्ट सिर्फ़ होम स्क्रीन ऐप से आते हैं। Share → 'Add to Home Screen' दबाएँ, वहीं से Margshri खोलें और अलर्ट चालू करें।",
+    notifOpenChrome: "Chrome में खोलें",
+    notifRecheck: "चालू कर दिया, फिर से जाँचें",
+    notifAskDriverTitle: "राइडर बुक करे तो अलर्ट चाहिए?",
+    notifAskDriverBody: "आपकी राइड पोस्ट हो गई। अलर्ट चालू करें, ताकि कोई सीट माँगे तो तुरंत पता चले। राइडर उसी ड्राइवर से जाते हैं जो पहले जवाब देता है।",
+    notifAskRiderTitle: "ड्राइवर पक्का करे तो अलर्ट चाहिए?",
+    notifAskRiderBody: "आपकी रिक्वेस्ट चली गई। अलर्ट चालू करें, ताकि सीट पक्की होते ही आपको पता चले।",
+    notifAskYes: "हाँ, अलर्ट चालू करें",
+    baWaiting: "{n} राइडर आपके जवाब का इंतज़ार कर रहे हैं",
+    nudgeDriverHint: "ड्राइवर ने अभी जवाब नहीं दिया। शायद अलर्ट छूट गया हो, उन्हें WhatsApp पर याद दिला दें।",
+    nudgeDriverBtn: "ड्राइवर को WhatsApp पर याद दिलाएँ",
+    nudgeDriverMsg: "नमस्ते! मैंने Margshri पर आपकी राइड {route} ({time}) में {seats} सीट माँगी है। कृपया ऐप खोलकर स्वीकार या मना कर दें: https://margshri.in/drive",
     nearbyHeading: "आस-पास की राइड",
     nearbyOnlyNote: "आपके ठीक रास्ते पर अभी कोई राइड नहीं।",
     nearbyNote: "पिकअप या ड्रॉप आपके इलाके में ही है, बस पता बिल्कुल वही नहीं। बुक करने से पहले रास्ता देखें और ड्राइवर से पूछ लें।",
@@ -715,6 +792,15 @@ const TRANSLATIONS = {
     adminPanel: "एडमिन पैनल",
     addPhone: "+ फ़ोन नंबर जोड़ें",
     usersTotal: "कुल यूज़र",
+    usersAlertsOn: "अलर्ट चालू (यूज़र)",
+    usersAlertsOnSub: "{b} बंद / नहीं चल सकते · {n} से अभी पूछा नहीं",
+    notifLabel_on: "अलर्ट चालू",
+    notifLabel_off: "अलर्ट चालू नहीं",
+    notifLabel_blocked: "बंद किए",
+    notifLabel_inapp: "FB ब्राउज़र",
+    notifLabel_ios_browser: "iPhone ब्राउज़र",
+    notifLabel_unsupported: "सपोर्ट नहीं",
+    notifLabel_checking: "",
     usersWithPhone: "मोबाइल के साथ",
     noPhoneYet: "अभी मोबाइल नहीं",
     referredByLabel: "किसके कोड से",
@@ -3215,17 +3301,64 @@ function MargshriApp() {
   const [notifHidden, setNotifHidden] = useState(() => {
     try { return Number(localStorage.getItem("margshri-notif-later") || 0) > Date.now(); } catch { return false; }
   });
+  const [notifChecked, setNotifChecked] = useState(false);
   useEffect(() => {
-    if (!FCM_VAPID_KEY || typeof Notification === "undefined" || !("serviceWorker" in navigator)) return;
+    if (!FCM_VAPID_KEY || typeof Notification === "undefined" || !("serviceWorker" in navigator)) { setNotifChecked(true); return; }
     // Wait until the first screen has loaded before fetching the notifications code.
     const timer = setTimeout(() => {
       loadMessaging()
         .then((m) => m.isSupported())
         .then((ok) => setNotifSupported(!!ok))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setNotifChecked(true));
     }, 4000);
     return () => clearTimeout(timer);
   }, []);
+  // Why alerts can't work on this phone right now (shown as help, and saved for the admin).
+  const notifStandalone = (() => {
+    try { return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true; } catch { return false; }
+  })();
+  const notifState = !notifChecked
+    ? "checking"
+    : notifSupported
+      ? (notifPerm === "granted" ? "on" : notifPerm === "denied" ? "blocked" : "off")
+      : isInAppBrowser()
+        ? "inapp"
+        : isIOSDevice() && !notifStandalone
+          ? "ios_browser"
+          : "unsupported";
+  // Save it on the user's own record so the admin can see who will actually get alerts.
+  useEffect(() => {
+    if (!user || notifState === "checking") return;
+    const device = isIOSDevice() ? "iphone" : /android/i.test(navigator.userAgent || "") ? "android" : "desktop";
+    setDoc(doc(db, USERS_COLLECTION, user.uid), { notif: notifState, notifDevice: device, notifApp: notifStandalone, notifAt: Date.now() }, { merge: true }).catch(() => {});
+  }, [user?.uid, notifState]);
+  const [notifTested, setNotifTested] = useState(() => {
+    try { return localStorage.getItem("mg_notif_tested") === "1"; } catch { return false; }
+  });
+  const [notifAsk, setNotifAsk] = useState(""); // "driver" | "rider": ask right after a post / booking
+  const sendTestNotif = async () => {
+    try {
+      if (!auth.currentUser) return;
+      await saveFcmToken().catch(() => {});
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ type: "test" }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (j.sent > 0) {
+        showSuccess(t("notifTestSent"));
+        setNotifTested(true);
+        try { localStorage.setItem("mg_notif_tested", "1"); } catch {}
+      } else {
+        showError(t("notifTestFail"));
+      }
+    } catch {
+      showError(t("notifTestFail"));
+    }
+  };
   const saveFcmToken = async () => {
     const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     const { getMessaging, getToken } = await loadMessaging();
@@ -3335,6 +3468,75 @@ function MargshriApp() {
   const showNotifBanner = !!user && notifSupported && notifPerm === "default" && !notifHidden;
   // Ask the server to alert the other person. Fire-and-forget: never blocks the app.
   const lastChatNotifyRef = React.useRef({});
+  // ---- Live booking alerts: a tone + a card on screen while the app is open ----
+  // Driver: a new seat request on one of their rides. Rider: the driver confirmed
+  // (or declined) their seat. Push notifications cover the app-closed case.
+  const [bookingAlert, setBookingAlert] = useState(null); // { kind: "driver" | "riderOk" | "riderNo", req }
+  const seenReqRef = React.useRef(null);
+  const playAlertTone = () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        const ctx = new AC();
+        const notes = [[880, 0], [1175, 0.18], [1568, 0.36], [880, 0.8], [1175, 0.98], [1568, 1.16]];
+        notes.forEach(([f, at]) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = "sine";
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+          g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + at + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.16);
+          o.connect(g).connect(ctx.destination);
+          o.start(ctx.currentTime + at);
+          o.stop(ctx.currentTime + at + 0.18);
+        });
+        setTimeout(() => ctx.close().catch(() => {}), 2000);
+      }
+    } catch {}
+    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]); } catch {}
+  };
+  useEffect(() => {
+    if (!user || !requestsLoaded || !dataLoaded) return; // wait for rides too, so "my rides" is known
+    const real = requests.filter((r) => !String(r.id).startsWith("temp-"));
+    const prev = seenReqRef.current;
+    seenReqRef.current = new Map(real.map((r) => [r.id, r.status]));
+    const myRides = new Set(vehicles.filter((v) => v.ownerId === user.uid).map((v) => v.id));
+    if (!prev) {
+      // First load: if riders are already waiting for this driver's answer, say so once.
+      const waiting = real.filter(
+        (r) => myRides.has(r.vehicleId) && r.riderId !== user.uid && r.status === "pending" && (!r.rideTimestamp || r.rideTimestamp > Date.now())
+      );
+      if (waiting.length) {
+        setBookingAlert({ kind: "driverPending", req: waiting[0], count: waiting.length });
+        playAlertTone();
+      }
+      return;
+    }
+    const fresh = (r) => Date.now() - (r.createdAt || 0) < 30 * 60 * 1000;
+    for (const r of real) {
+      const before = prev.get(r.id);
+      if (myRides.has(r.vehicleId) && r.riderId !== user.uid && before === undefined && ["pending", "accepted"].includes(r.status) && fresh(r)) {
+        setBookingAlert({ kind: "driver", req: r });
+        playAlertTone();
+        return;
+      }
+      if (r.riderId === user.uid && !myRides.has(r.vehicleId)) {
+        const nowOk = r.status === "accepted" && (before === "pending" || (before === undefined && fresh(r)));
+        if (nowOk) {
+          setBookingAlert({ kind: "riderOk", req: r });
+          playAlertTone();
+          return;
+        }
+        if (r.status === "rejected" && before === "pending") {
+          setBookingAlert({ kind: "riderNo", req: r });
+          playAlertTone();
+          return;
+        }
+      }
+    }
+  }, [requests, requestsLoaded, dataLoaded, user?.uid, vehicles]);
+
   const notifyOther = async (type, id) => {
     try {
       if (!id || !auth.currentUser) return;
@@ -3506,8 +3708,46 @@ function MargshriApp() {
       .sort((a, b) => b.drivers + b.riders + b.missed - (a.drivers + a.riders + a.missed) || b.rides - a.rides);
   }, [isAdminUser, vehicles, riderPosts, requests]);
 
-  const NotifBanner = () =>
-    showNotifBanner ? (
+  const [notifHelpHidden, setNotifHelpHidden] = useState(() => {
+    try { return Number(localStorage.getItem("mg_notif_help_later") || 0) > Date.now(); } catch { return false; }
+  });
+  const hideNotifHelp = () => {
+    setNotifHelpHidden(true);
+    try { localStorage.setItem("mg_notif_help_later", String(Date.now() + 3 * 24 * 60 * 60 * 1000)); } catch {}
+  };
+  const NotifBanner = () => {
+    if (!user) return null;
+    if (notifState === "on" && !notifTested) {
+      return (
+        <div style={{ background: "#EEF7F5", borderColor: "#BFE3DB" }} className="border rounded-2xl px-3 py-2.5 mb-4 flex items-center gap-2">
+          <span className="text-base">🔔</span>
+          <p style={{ color: COLORS.night }} className="text-xs font-semibold flex-1">{t("notifIsOn")}</p>
+          <button onClick={sendTestNotif} style={{ background: COLORS.teal, color: "white" }} className="text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">{t("notifTestBtn")}</button>
+        </div>
+      );
+    }
+    if (["blocked", "inapp", "ios_browser"].includes(notifState) && !notifHelpHidden) {
+      const steps = notifState === "blocked" ? t("notifHelpBlocked") : notifState === "inapp" ? t("notifHelpInapp") : t("notifHelpIos");
+      return (
+        <div style={{ background: "#FDECEA", borderColor: "#F5C2BC" }} className="border rounded-2xl p-3 mb-4 flex items-start gap-3">
+          <div style={{ background: COLORS.coral }} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-lg">🔕</div>
+          <div className="flex-1 min-w-0">
+            <p style={{ color: COLORS.night }} className="text-sm font-bold">{t("notifOffTitle")}</p>
+            <p style={{ color: "#7A2A22" }} className="text-xs mt-1 leading-snug whitespace-pre-line">{steps}</p>
+            <div className="flex gap-2 mt-2">
+              {notifState === "inapp" && (
+                <button onClick={() => { try { window.location.href = chromeIntentUrl(); } catch {} }} style={{ background: COLORS.night, color: "white" }} className="text-xs font-bold px-3 py-1.5 rounded-lg">{t("notifOpenChrome")}</button>
+              )}
+              {notifState === "blocked" && (
+                <button onClick={() => window.location.reload()} style={{ background: COLORS.night, color: "white" }} className="text-xs font-bold px-3 py-1.5 rounded-lg">{t("notifRecheck")}</button>
+              )}
+              <button onClick={hideNotifHelp} style={{ color: "#7A2A22" }} className="text-xs font-semibold px-2 py-1.5">{t("notifLater")}</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return showNotifBanner ? (
       <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0" }} className="border rounded-2xl p-3 mb-4 flex items-start gap-3">
         <div style={{ background: COLORS.amber }} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-lg">🔔</div>
         <div className="flex-1 min-w-0">
@@ -3520,6 +3760,7 @@ function MargshriApp() {
         </div>
       </div>
     ) : null;
+  };
 
   const withSync = async (fn) => {
     setSyncing(true);
@@ -3569,6 +3810,7 @@ function MargshriApp() {
         .then((ref) => {
           notifyOther("request_new", ref.id);
           metaTrack("BookSeat", {}, true, "book_" + ref.id);
+          if (notifSupported && notifPerm === "default") setNotifAsk("rider");
         })
         .catch(() => {
           showError(t("errRequestSave"));
@@ -3701,6 +3943,7 @@ function MargshriApp() {
         .then(() => {
           notifyOther("vehicle_new", rides[0].ref.id); // riders with a matching route alert
           metaTrack("PostRide", { rides: rides.length, vehicle: rides[0].ride.type }, true, "ride_" + rides[0].ref.id);
+          if (notifSupported && notifPerm === "default") setNotifAsk("driver");
         })
         .catch(() => showError(t("errVehicleSave")));
     });
@@ -4697,6 +4940,80 @@ function MargshriApp() {
 
                 <button onClick={() => setShowReferralPoster(false)} style={{ color: COLORS.muted }} className="w-full py-2.5 text-sm font-semibold mt-1">
                   {t("refLater")}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {notifAsk && (
+        <div className="fixed inset-0 flex items-center justify-center p-4" style={{ background: "rgba(27,42,74,0.55)", zIndex: 59 }}>
+          <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 text-center">
+            <div className="text-4xl">🔔</div>
+            <p style={{ color: COLORS.night }} className="text-lg font-extrabold mt-2 leading-tight">{notifAsk === "driver" ? t("notifAskDriverTitle") : t("notifAskRiderTitle")}</p>
+            <p style={{ color: COLORS.charcoal }} className="text-sm mt-2 leading-snug">{notifAsk === "driver" ? t("notifAskDriverBody") : t("notifAskRiderBody")}</p>
+            <button
+              onClick={async () => { const perm = await enableNotifications(); setNotifAsk(""); if (perm === "granted") setTimeout(() => sendTestNotif(), 800); }}
+              style={{ background: COLORS.night, color: "white" }}
+              className="w-full rounded-xl py-3 font-bold text-sm mt-4"
+            >
+              {t("notifAskYes")}
+            </button>
+            <button onClick={() => setNotifAsk("")} style={{ color: COLORS.muted }} className="w-full py-2 text-sm font-semibold mt-1">{t("notifLater")}</button>
+          </div>
+        </div>
+      )}
+      {bookingAlert && (() => {
+        const r = bookingAlert.req;
+        const veh = vehicles.find((v) => v.id === r.vehicleId);
+        const isDriver = bookingAlert.kind === "driver" || bookingAlert.kind === "driverPending";
+        const isPendingList = bookingAlert.kind === "driverPending";
+        const ok = bookingAlert.kind === "riderOk";
+        const tone = isDriver ? COLORS.amber : ok ? COLORS.teal : COLORS.coral;
+        return (
+          <div className="fixed inset-0 flex items-center justify-center p-4" style={{ background: "rgba(27,42,74,0.55)", zIndex: 60 }}>
+            <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden">
+              <div style={{ background: tone }} className="px-5 py-4 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-2xl shrink-0">{isDriver ? "🔔" : ok ? "✅" : "😕"}</div>
+                <p style={{ color: isDriver ? COLORS.night : "white" }} className="text-lg font-extrabold leading-tight">
+                  {isPendingList ? t("baWaiting").replace("{n}", bookingAlert.count) : isDriver ? (r.status === "accepted" ? t("baNewBooking") : t("baNewRequest")) : ok ? t("baConfirmed") : t("baDeclined")}
+                </p>
+              </div>
+              <div className="px-5 py-4 space-y-1.5">
+                <p style={{ color: COLORS.night }} className="text-sm font-bold">{r.from} → {r.to}</p>
+                <p style={{ color: COLORS.charcoal }} className="text-sm">
+                  {isDriver ? `${r.riderName || ""} · ` : `${r.owner || veh?.owner || ""} · `}
+                  {r.seats || 1} {t("baSeats")}{r.fare ? ` · ₹${r.fare}` : ""}
+                </p>
+                {(r.rideTime || veh?.time) && <p style={{ color: COLORS.muted }} className="text-xs">🕒 {r.rideTime || veh?.time}</p>}
+                <p style={{ color: COLORS.charcoal }} className="text-xs leading-snug pt-1">
+                  {isDriver ? (r.status === "accepted" ? t("baDriverInstantHint") : t("baDriverHint")) : ok ? t("baRiderOkHint") : t("baRiderNoHint")}
+                </p>
+              </div>
+              <div className="px-5 pb-5 flex flex-col gap-2">
+                {isDriver && (
+                  <button onClick={() => { setBookingAlert(null); setScreen("owner"); }} style={{ background: COLORS.night, color: "white" }} className="w-full rounded-xl py-3 font-bold text-sm">
+                    {r.status === "accepted" ? t("baSeeBooking") : t("baOpenAccept")}
+                  </button>
+                )}
+                {ok && veh?.ownerPhone && (
+                  <a href={`tel:${veh.ownerPhone}`} onClick={() => setBookingAlert(null)} style={{ background: COLORS.teal, color: "white" }} className="w-full rounded-xl py-3 font-bold text-sm text-center">
+                    📞 {t("baCallDriver")}
+                  </a>
+                )}
+                {ok && (
+                  <button onClick={() => { setBookingAlert(null); setScreen("rider"); }} style={{ borderColor: COLORS.line, color: COLORS.night }} className="w-full rounded-xl py-2.5 font-bold text-sm border">
+                    {t("baMyBookings")}
+                  </button>
+                )}
+                {bookingAlert.kind === "riderNo" && (
+                  <button onClick={() => { setBookingAlert(null); setScreen("rider"); }} style={{ background: COLORS.night, color: "white" }} className="w-full rounded-xl py-3 font-bold text-sm">
+                    {t("baFindOther")}
+                  </button>
+                )}
+                <button onClick={() => setBookingAlert(null)} style={{ color: COLORS.muted }} className="w-full py-2 text-sm font-semibold">
+                  {t("baClose")}
                 </button>
               </div>
             </div>
@@ -5803,6 +6120,25 @@ function MargshriApp() {
                                 📞 {t("callOwner")}: {bookedVehicle.ownerPhone}
                               </a>
                             )}
+                            {r.status === "pending" && bookedVehicle?.ownerPhone && normalizeIndianPhone(bookedVehicle.ownerPhone) && Date.now() - (r.createdAt || 0) > 15 * 60 * 1000 && (
+                              <div style={{ background: "#EAF7EE", borderColor: "#BFE6CB" }} className="border rounded-xl px-3 py-2.5 mt-3">
+                                <p style={{ color: "#1E5B33" }} className="text-xs leading-snug">{t("nudgeDriverHint")}</p>
+                                <a
+                                  href={`https://wa.me/91${normalizeIndianPhone(bookedVehicle.ownerPhone)}?text=${encodeURIComponent(
+                                    t("nudgeDriverMsg")
+                                      .replace("{route}", `${r.from} → ${r.to}`)
+                                      .replace("{time}", r.rideTime || bookedVehicle.time || "")
+                                      .replace("{seats}", String(r.seats || 1))
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ background: "#25D366", color: "white" }}
+                                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg mt-2"
+                                >
+                                  💬 {t("nudgeDriverBtn")}
+                                </a>
+                              </div>
+                            )}
                             {cat === "upcoming" && (
                               <>
                                 <div className="mt-2">
@@ -6662,6 +6998,7 @@ function MargshriApp() {
                 { label: t("blockedUsers"), value: blockedUsers.length },
                 { label: t("totalReviews"), value: reviews.length },
                 { label: t("totalUsers"), value: allUsers.length },
+                { label: t("usersAlertsOn"), value: `${allUsers.filter((u) => u.notif === "on").length} / ${allUsers.length}`, sub: t("usersAlertsOnSub").replace("{b}", allUsers.filter((u) => ["blocked", "inapp", "ios_browser", "unsupported"].includes(u.notif)).length).replace("{n}", allUsers.filter((u) => !u.notif || u.notif === "off").length) },
               ].map((s, i) => (
                 <div key={i} style={{ borderColor: s.tone === "teal" ? COLORS.teal : COLORS.line, background: s.tone === "teal" ? "#EEF7F5" : "white" }} className="border shadow-sm rounded-xl p-4 text-center">
                   <p style={{ color: s.tone === "teal" ? COLORS.teal : COLORS.night }} className="text-2xl font-bold">{s.value}</p>
@@ -6961,7 +7298,12 @@ function MargshriApp() {
                       {u.photoURL ? <img src={u.photoURL} alt="" className="w-full h-full object-cover" /> : <User size={16} color="white" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p style={{ color: COLORS.charcoal }} className="text-sm font-semibold">{u.name}</p>
+                      <p style={{ color: COLORS.charcoal }} className="text-sm font-semibold">
+                        {u.name}{" "}
+                        <span title={u.notif || ""} className="text-[11px] font-bold" style={{ color: u.notif === "on" ? COLORS.teal : u.notif && u.notif !== "off" ? COLORS.coral : COLORS.muted }}>
+                          {u.notif === "on" ? "🔔" : u.notif && u.notif !== "off" ? "🔕" : "○"} {t("notifLabel_" + (u.notif || "off"))}
+                        </span>
+                      </p>
                       <p style={{ color: COLORS.muted }} className="text-xs break-all">{u.email}</p>
                       {allProfiles[u.id]?.phone ? (
                         <a href={`tel:${allProfiles[u.id].phone}`} style={{ color: COLORS.teal }} className="text-xs font-bold inline-block mt-0.5">
