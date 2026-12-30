@@ -1389,9 +1389,13 @@ const leadMessage = (lead, kind) => {
 // Meta Pixel: tells Meta which ad visitors actually signed up / posted, so ads find more such people.
 // Turned on only when VITE_META_PIXEL_ID is set in Vercel. Pixel ID is not a secret.
 const META_PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || "";
-const metaTrack = (event, params = {}, custom = false) => {
+// eventID lets Meta merge the browser copy and the server (Conversions API) copy
+// of the same event, so one signup is counted once, not twice.
+const metaTrack = (event, params = {}, custom = false, eventID = "") => {
   try {
-    if (window.fbq) window.fbq(custom ? "trackCustom" : "track", event, params);
+    if (!window.fbq) return;
+    const id = eventID || `${event}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    window.fbq(custom ? "trackCustom" : "track", event, params, { eventID: id });
   } catch {}
 };
 const FCM_TOKENS_COLLECTION = "fcmTokens"; // doc id = uid → { tokens: [...] } (this person's phones)
@@ -2309,7 +2313,13 @@ function MargshriApp() {
           };
           if (!snap.exists()) {
             data.createdAt = Date.now();
-            metaTrack("CompleteRegistration", { content_name: "google_login" });
+            // Once per account on this phone, with a fixed ID so Meta never counts it twice.
+            let sent = false;
+            try { sent = localStorage.getItem("mg_reg_" + u.uid) === "1"; } catch {}
+            if (!sent) {
+              metaTrack("CompleteRegistration", { content_name: "google_login" }, false, "reg_" + u.uid);
+              try { localStorage.setItem("mg_reg_" + u.uid, "1"); } catch {}
+            }
           }
           setUserCreatedAt(snap.exists() ? snap.data().createdAt || 0 : data.createdAt);
           await setDoc(ref, data, { merge: true });
@@ -3558,7 +3568,7 @@ function MargshriApp() {
       addDoc(collection(db, REQUESTS_COLLECTION), newReq)
         .then((ref) => {
           notifyOther("request_new", ref.id);
-          metaTrack("BookSeat", {}, true);
+          metaTrack("BookSeat", {}, true, "book_" + ref.id);
         })
         .catch(() => {
           showError(t("errRequestSave"));
@@ -3690,7 +3700,7 @@ function MargshriApp() {
         .commit()
         .then(() => {
           notifyOther("vehicle_new", rides[0].ref.id); // riders with a matching route alert
-          metaTrack("PostRide", { rides: rides.length, vehicle: rides[0].ride.type }, true);
+          metaTrack("PostRide", { rides: rides.length, vehicle: rides[0].ride.type }, true, "ride_" + rides[0].ref.id);
         })
         .catch(() => showError(t("errVehicleSave")));
     });
@@ -3735,7 +3745,7 @@ function MargshriApp() {
       setRiderPosts((prev) => [...prev, { id: "temp-" + Date.now(), ...newPost }]);
       setRform({ from: "", to: "", date: "", clock: "", seatsNeeded: 1, budget: "" });
       addDoc(collection(db, RIDER_POSTS_COLLECTION), newPost)
-        .then(() => metaTrack("PostRideRequest", {}, true))
+        .then((ref) => metaTrack("PostRideRequest", {}, true, "rreq_" + ref.id))
         .catch(() => {
           showError(t("errRequestSave"));
         });
