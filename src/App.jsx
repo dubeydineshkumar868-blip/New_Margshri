@@ -178,6 +178,8 @@ const TRANSLATIONS = {
     nudgeDriverDone: "Reminder sent. You can send another in 30 minutes.",
     nudgeDriverSent: "Reminder sent to the driver ✅",
     nudgeDriverNoAlert: "The reminder could not reach the driver's phone right now. Please wait a little or look at other rides on your route.",
+    errOwnRide: "This is your own ride. You can't book a seat on it. To test, use another account.",
+    errAlreadyRequested: "You have already requested a seat on this ride. Check 'My bookings'.",
     nearbyHeading: "Nearby rides",
     nearbyOnlyNote: "No ride on your exact route yet.",
     nearbyNote: "Pickup or drop is in the same area as yours, not the exact address. Check the route and ask the driver before booking.",
@@ -783,6 +785,8 @@ const TRANSLATIONS = {
     nudgeDriverDone: "याद दिला दिया। 30 मिनट बाद फिर भेज सकते हैं।",
     nudgeDriverSent: "ड्राइवर को याद दिला दिया ✅",
     nudgeDriverNoAlert: "अभी ड्राइवर के फ़ोन तक अलर्ट नहीं पहुँचा। थोड़ा इंतज़ार करें या अपने रूट की दूसरी राइड देखें।",
+    errOwnRide: "यह आपकी अपनी राइड है, इस पर सीट बुक नहीं कर सकते। टेस्ट करना हो तो दूसरे अकाउंट से करें।",
+    errAlreadyRequested: "आप इस राइड पर पहले ही सीट माँग चुके हैं। 'मेरी बुकिंग' में देखें।",
     nearbyHeading: "आस-पास की राइड",
     nearbyOnlyNote: "आपके ठीक रास्ते पर अभी कोई राइड नहीं।",
     nearbyNote: "पिकअप या ड्रॉप आपके इलाके में ही है, बस पता बिल्कुल वही नहीं। बुक करने से पहले रास्ता देखें और ड्राइवर से पूछ लें।",
@@ -3802,6 +3806,16 @@ function MargshriApp() {
   };
 
   const sendRequest = (vehicle) => {
+    // A driver can't book a seat on their own ride.
+    if (user && vehicle.ownerId === user.uid) {
+      showError(t("errOwnRide"));
+      return;
+    }
+    // One active request per ride is enough: no repeat taps.
+    if (user && requests.some((r) => r.vehicleId === vehicle.id && r.riderId === user.uid && ["pending", "accepted"].includes(r.status))) {
+      showError(t("errAlreadyRequested"));
+      return;
+    }
     const seatsRequested = getSeatCount(vehicle.id, vehicle.seats);
     const dest = getSelectedDest(vehicle);
     const offeredFare = getOfferPrice(vehicle);
@@ -4511,6 +4525,7 @@ function MargshriApp() {
       if (!(
         v.mode === mode &&
         v.type === search.type &&
+        (!user || v.ownerId !== user.uid) &&
         v.seats > 0 &&
         (!v.timestamp || v.timestamp >= Date.now()) &&
         activeTagFilters.every((tag) => v.tags && v.tags[tag]) &&
