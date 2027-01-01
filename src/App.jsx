@@ -173,9 +173,11 @@ const TRANSLATIONS = {
     notifAskRiderBody: "Your request is sent. Turn on alerts so you know the moment your seat is confirmed.",
     notifAskYes: "Yes, turn on alerts",
     baWaiting: "{n} rider(s) are waiting for your answer",
-    nudgeDriverHint: "The driver hasn't answered yet. They may have missed the alert, so send them a quick WhatsApp.",
-    nudgeDriverBtn: "Remind driver on WhatsApp",
-    nudgeDriverMsg: "Namaste! I have requested {seats} seat(s) on your Margshri ride {route} ({time}). Please open the app and accept or decline: https://margshri.in/drive",
+    nudgeDriverHint: "The driver hasn't answered yet. They may have missed the alert. Send them one more reminder.",
+    nudgeDriverBtn: "Send the driver a reminder",
+    nudgeDriverDone: "Reminder sent. You can send another in 30 minutes.",
+    nudgeDriverSent: "Reminder sent to the driver ✅",
+    nudgeDriverNoAlert: "The reminder could not reach the driver's phone right now. Please wait a little or look at other rides on your route.",
     nearbyHeading: "Nearby rides",
     nearbyOnlyNote: "No ride on your exact route yet.",
     nearbyNote: "Pickup or drop is in the same area as yours, not the exact address. Check the route and ask the driver before booking.",
@@ -776,9 +778,11 @@ const TRANSLATIONS = {
     notifAskRiderBody: "आपकी रिक्वेस्ट चली गई। अलर्ट चालू करें, ताकि सीट पक्की होते ही आपको पता चले।",
     notifAskYes: "हाँ, अलर्ट चालू करें",
     baWaiting: "{n} राइडर आपके जवाब का इंतज़ार कर रहे हैं",
-    nudgeDriverHint: "ड्राइवर ने अभी जवाब नहीं दिया। शायद अलर्ट छूट गया हो, उन्हें WhatsApp पर याद दिला दें।",
-    nudgeDriverBtn: "ड्राइवर को WhatsApp पर याद दिलाएँ",
-    nudgeDriverMsg: "नमस्ते! मैंने Margshri पर आपकी राइड {route} ({time}) में {seats} सीट माँगी है। कृपया ऐप खोलकर स्वीकार या मना कर दें: https://margshri.in/drive",
+    nudgeDriverHint: "ड्राइवर ने अभी जवाब नहीं दिया। शायद अलर्ट छूट गया हो। उन्हें एक बार और याद दिलाएँ।",
+    nudgeDriverBtn: "ड्राइवर को याद दिलाएँ",
+    nudgeDriverDone: "याद दिला दिया। 30 मिनट बाद फिर भेज सकते हैं।",
+    nudgeDriverSent: "ड्राइवर को याद दिला दिया ✅",
+    nudgeDriverNoAlert: "अभी ड्राइवर के फ़ोन तक अलर्ट नहीं पहुँचा। थोड़ा इंतज़ार करें या अपने रूट की दूसरी राइड देखें।",
     nearbyHeading: "आस-पास की राइड",
     nearbyOnlyNote: "आपके ठीक रास्ते पर अभी कोई राइड नहीं।",
     nearbyNote: "पिकअप या ड्रॉप आपके इलाके में ही है, बस पता बिल्कुल वही नहीं। बुक करने से पहले रास्ता देखें और ड्राइवर से पूछ लें।",
@@ -2412,6 +2416,9 @@ function MargshriApp() {
         } catch {
           // non-critical — never block login on this
         }
+        setUserDocReady(u.uid);
+      } else {
+        setUserDocReady("");
       }
     });
     return unsub;
@@ -3301,6 +3308,9 @@ function MargshriApp() {
   const [notifHidden, setNotifHidden] = useState(() => {
     try { return Number(localStorage.getItem("margshri-notif-later") || 0) > Date.now(); } catch { return false; }
   });
+  // Set once the login record is read/written, so nothing else writes the user record
+  // first (which would hide a brand-new signup from the "new account" check).
+  const [userDocReady, setUserDocReady] = useState("");
   const [notifChecked, setNotifChecked] = useState(false);
   useEffect(() => {
     if (!FCM_VAPID_KEY || typeof Notification === "undefined" || !("serviceWorker" in navigator)) { setNotifChecked(true); return; }
@@ -3329,10 +3339,10 @@ function MargshriApp() {
           : "unsupported";
   // Save it on the user's own record so the admin can see who will actually get alerts.
   useEffect(() => {
-    if (!user || notifState === "checking") return;
+    if (!user || notifState === "checking" || userDocReady !== user.uid) return;
     const device = isIOSDevice() ? "iphone" : /android/i.test(navigator.userAgent || "") ? "android" : "desktop";
     setDoc(doc(db, USERS_COLLECTION, user.uid), { notif: notifState, notifDevice: device, notifApp: notifStandalone, notifAt: Date.now() }, { merge: true }).catch(() => {});
-  }, [user?.uid, notifState]);
+  }, [user?.uid, notifState, userDocReady]);
   const [notifTested, setNotifTested] = useState(() => {
     try { return localStorage.getItem("mg_notif_tested") === "1"; } catch { return false; }
   });
@@ -3537,6 +3547,23 @@ function MargshriApp() {
     }
   }, [requests, requestsLoaded, dataLoaded, user?.uid, vehicles]);
 
+  const remindDriver = async (requestId) => {
+    try {
+      if (!auth.currentUser) return;
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ type: "request_remind", id: requestId }),
+      });
+      const j = await res.json().catch(() => ({}));
+      setRequests((prev) => prev.map((x) => (x.id === requestId ? { ...x, remindedAt: Date.now() } : x)));
+      if (j.sent > 0) showSuccess(t("nudgeDriverSent"));
+      else showError(t("nudgeDriverNoAlert"));
+    } catch {
+      showError(t("errGenericSave"));
+    }
+  };
   const notifyOther = async (type, id) => {
     try {
       if (!id || !auth.currentUser) return;
@@ -6120,23 +6147,20 @@ function MargshriApp() {
                                 📞 {t("callOwner")}: {bookedVehicle.ownerPhone}
                               </a>
                             )}
-                            {r.status === "pending" && bookedVehicle?.ownerPhone && normalizeIndianPhone(bookedVehicle.ownerPhone) && Date.now() - (r.createdAt || 0) > 15 * 60 * 1000 && (
-                              <div style={{ background: "#EAF7EE", borderColor: "#BFE6CB" }} className="border rounded-xl px-3 py-2.5 mt-3">
-                                <p style={{ color: "#1E5B33" }} className="text-xs leading-snug">{t("nudgeDriverHint")}</p>
-                                <a
-                                  href={`https://wa.me/91${normalizeIndianPhone(bookedVehicle.ownerPhone)}?text=${encodeURIComponent(
-                                    t("nudgeDriverMsg")
-                                      .replace("{route}", `${r.from} → ${r.to}`)
-                                      .replace("{time}", r.rideTime || bookedVehicle.time || "")
-                                      .replace("{seats}", String(r.seats || 1))
-                                  )}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  style={{ background: "#25D366", color: "white" }}
-                                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg mt-2"
-                                >
-                                  💬 {t("nudgeDriverBtn")}
-                                </a>
+                            {r.status === "pending" && Date.now() - (r.createdAt || 0) > 15 * 60 * 1000 && (
+                              <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0" }} className="border rounded-xl px-3 py-2.5 mt-3">
+                                <p style={{ color: "#5B3B05" }} className="text-xs leading-snug">{t("nudgeDriverHint")}</p>
+                                {r.remindedAt && Date.now() - r.remindedAt < 30 * 60 * 1000 ? (
+                                  <p style={{ color: "#8A5A08" }} className="text-xs font-bold mt-2">✓ {t("nudgeDriverDone")}</p>
+                                ) : (
+                                  <button
+                                    onClick={() => requireAuth(() => remindDriver(r.id))}
+                                    style={{ background: COLORS.night, color: "white" }}
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg mt-2"
+                                  >
+                                    🔔 {t("nudgeDriverBtn")}
+                                  </button>
+                                )}
                               </div>
                             )}
                             {cat === "upcoming" && (
