@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook, HeartHandshake } from "lucide-react";
+import { Bike, Car, Bus, MapPin, ArrowRight, Check, X, User, Plus, Clock, Users as UsersIcon, Loader2, MessageCircle, Send, Star, ShieldCheck, Flag, Ban, LayoutDashboard, Home, Search, Inbox, PackageSearch, Filter, Wallet, ClipboardList, Lightbulb, Menu, Navigation, Smartphone, Laptop, MoreVertical, Share, PlusSquare, Download, Globe, Gift, Trophy, Copy, Instagram, Facebook, HeartHandshake, Calendar } from "lucide-react";
 import { db, auth, googleProvider } from "./firebase.js";
 import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, setDoc, getDoc, arrayUnion, query, where, writeBatch } from "firebase/firestore";
 // Notifications code is loaded only when needed, so the first screen opens faster.
@@ -315,6 +315,8 @@ const TRANSLATIONS = {
     dayToday: "Today",
     dayTomorrow: "Tomorrow",
     dayWeek: "Next 7 days",
+    dayPick: "Pick date",
+    dayShowAll: "See all dates",
     ridersCount: "{n} riders",
     noRidersMatch: "No riders match these filters.",
     clearFilters: "Clear filters",
@@ -922,6 +924,8 @@ const TRANSLATIONS = {
     dayToday: "आज",
     dayTomorrow: "कल",
     dayWeek: "अगले 7 दिन",
+    dayPick: "तारीख़ चुनें",
+    dayShowAll: "सभी तारीख़ें देखें",
     ridersCount: "{n} सवारी",
     noRidersMatch: "इन फ़िल्टर से कोई सवारी नहीं मिली।",
     clearFilters: "फ़िल्टर हटाएँ",
@@ -2333,6 +2337,7 @@ function MargshriApp() {
 
   const [search, setSearch] = useState({ from: "", to: "", type: "car" });
   const [sortBy, setSortBy] = useState("time");
+  const [rideDay, setRideDay] = useState("all"); // all | today | tomorrow | YYYY-MM-DD
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [timeOfDayFilter, setTimeOfDayFilter] = useState(null);
   const [riderTab, setRiderTab] = useState(null); // null = pick the first non-empty tab
@@ -4657,6 +4662,20 @@ function MargshriApp() {
     return "night";
   };
 
+  // Rider search: date filter (All / Today / Tomorrow / a picked date).
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const rideDayMatches = (ts) => {
+    if (rideDay === "all") return true;
+    if (!ts) return false;
+    const d = ymd(new Date(ts));
+    if (rideDay === "today") return d === ymd(new Date());
+    if (rideDay === "tomorrow") return d === ymd(new Date(Date.now() + 86400000));
+    return d === rideDay;
+  };
+  const pickedDayLabel = /^\d{4}-\d{2}-\d{2}$/.test(rideDay)
+    ? new Date(rideDay + "T00:00").toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", weekday: "short" })
+    : null;
+
   // Exact matches first; rides from a nearby pickup/drop (same small area) after them.
   const nearbyIds = new Set();
   const filteredVehicles = vehicles
@@ -4668,7 +4687,8 @@ function MargshriApp() {
         v.seats > 0 &&
         (!v.timestamp || v.timestamp >= Date.now()) &&
         activeTagFilters.every((tag) => v.tags && v.tags[tag]) &&
-        (!timeOfDayFilter || getTimeOfDay(v.timestamp) === timeOfDayFilter)
+        (!timeOfDayFilter || getTimeOfDay(v.timestamp) === timeOfDayFilter) &&
+        rideDayMatches(v.timestamp)
       )) return false;
       const lf = matchLevel(search.from, v.from);
       if (!lf) return false;
@@ -5987,6 +6007,29 @@ function MargshriApp() {
             </div>
           )}
 
+          <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3">
+            {[["all", "dayAll"], ["today", "dayToday"], ["tomorrow", "dayTomorrow"]].map(([k, label]) => {
+              const on = rideDay === k;
+              return (
+                <button key={k} onClick={() => setRideDay(k)} style={on ? { background: COLORS.night, color: "white" } : { background: "#F3EFE6", color: COLORS.charcoal }} className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold">
+                  {t(label)}
+                </button>
+              );
+            })}
+            <label style={pickedDayLabel ? { background: COLORS.night, color: "white" } : { background: "#F3EFE6", color: COLORS.charcoal }} className="relative shrink-0 rounded-full px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+              <Calendar size={12} /> {pickedDayLabel || t("dayPick")}
+              <input
+                type="date"
+                min={ymd(new Date())}
+                value={pickedDayLabel ? rideDay : ""}
+                onChange={(e) => setRideDay(e.target.value || "all")}
+                onClick={(e) => { try { e.currentTarget.showPicker && e.currentTarget.showPicker(); } catch {} }}
+                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                aria-label={t("dayPick")}
+              />
+            </label>
+          </div>
+
           <div className="flex items-center justify-between mb-4">
             <p style={{ color: COLORS.muted }} className="text-xs font-semibold">
               {filteredVehicles.length} {t("resultsCount")}
@@ -6010,6 +6053,11 @@ function MargshriApp() {
               <div style={{ borderColor: COLORS.line }} className="bg-white border shadow-sm rounded-2xl p-4 text-center mb-3">
                 <PackageSearch size={28} color={COLORS.line} className="mx-auto mb-2" />
                 <p style={{ color: COLORS.muted }} className="text-sm mb-3">{t("noVehiclesFound")}</p>
+                {rideDay !== "all" && (
+                  <button onClick={() => setRideDay("all")} style={{ borderColor: COLORS.night, color: COLORS.night }} className="border rounded-full px-4 py-1.5 text-xs font-bold mb-3">
+                    {t("dayShowAll")}
+                  </button>
+                )}
                 {search.from.trim() && search.to.trim() && (
                   <div style={{ background: "#FDF1DE", borderColor: "#F2D3A0" }} className="border rounded-xl p-3 mb-4 text-left">
                     {findAlert(search.from, search.to, search.type) ? (
