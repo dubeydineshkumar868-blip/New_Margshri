@@ -2491,7 +2491,8 @@ function MargshriApp() {
 
   // Referral codes (public, for names on the leaderboard) and referrals (login only).
   useEffect(() => {
-    const unsubCodes = onSnapshot(
+    const wantCodes = showReferralPoster || !!(user && ADMIN_EMAILS.includes(user.email));
+    const unsubCodes = !wantCodes ? () => {} : onSnapshot(
       collection(db, REFERRAL_CODES_COLLECTION),
       (snap) => {
         const map = {};
@@ -2514,7 +2515,7 @@ function MargshriApp() {
       unsubCodes();
       unsubRefs();
     };
-  }, [user?.uid]);
+  }, [user?.uid, showReferralPoster]);
 
   // Remember a ?ref=CODE from a shared link until the person signs up.
   useEffect(() => {
@@ -2858,57 +2859,202 @@ function MargshriApp() {
     return unsubSettings;
   }, []);
 
+  // ---- Live data, kept small so the app stays inside Firebase's free daily read limit ----
+  // Everyone: rides from the last 24 hours onward, open rider requests, reviews, blocks.
+  // Logged in: also their own rides (all), their bookings + bookings on their rides, their chats.
+  // Admin: everything (needed for the admin panel).
+  const isAdminNow = !!(user && ADMIN_EMAILS.includes(user.email));
+  const pubVehRef = React.useRef([]);
+  const myVehRef = React.useRef([]);
+  const [myOwnVehKey, setMyOwnVehKey] = useState("");
+  const mergeVehicles = () => {
+    const m = new Map();
+    [...pubVehRef.current, ...myVehRef.current].forEach((v) => m.set(v.id, v));
+    setVehicles([...m.values()]);
+  };
   useEffect(() => {
     if (!dataWanted) return;
     const loaderTimer = setTimeout(() => setDataLoaded(true), 8000);
+    const vq = isAdminNow
+      ? collection(db, VEHICLES_COLLECTION)
+      : query(collection(db, VEHICLES_COLLECTION), where("timestamp", ">=", Date.now() - 24 * 60 * 60 * 1000));
     const unsubVehicles = onSnapshot(
-      collection(db, VEHICLES_COLLECTION),
+      vq,
       { includeMetadataChanges: true }, // also tells us when the server has answered
       (snap) => {
-        setVehicles(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        pubVehRef.current = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        mergeVehicles();
         // With the on-phone cache, the very first result can be an empty copy from the
         // phone. Keep the loader until real data arrives (or the cache already has rides).
         if (!snap.metadata.fromCache || !snap.empty) setDataLoaded(true);
         if (!snap.metadata.fromCache) setVehiclesFromServer(true);
-        // (Demo "seed" rides removed: they could appear as fake rides on a fresh phone.)
       },
       () => {
         if (user) showError(t("errConnect"));
         setDataLoaded(true);
       }
     );
-    const unsubRequests = onSnapshot(
-      collection(db, REQUESTS_COLLECTION),
-      { includeMetadataChanges: true },
-      (snap) => {
-        setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        if (!snap.metadata.fromCache) setRequestsLoaded(true); // real bookings from the server
-      },
-      () => { if (user) showError(t("errRequestsLoad")); }
-    );
-    const unsubRiderPosts = onSnapshot(
-      collection(db, RIDER_POSTS_COLLECTION),
-      (snap) => setRiderPosts(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => { if (user) showError(t("errRiderPostsLoad")); }
-    );
-    const unsubMessages = onSnapshot(
-      collection(db, MESSAGES_COLLECTION),
-      (snap) => setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => { if (user) showError(t("errMessagesLoad")); }
-    );
     const unsubReviews = onSnapshot(
       collection(db, REVIEWS_COLLECTION),
       (snap) => setReviews(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => { if (user) showError(t("errReviewsLoad")); }
     );
+    // Blocks: admin sees the full list; everyone else only checks their own email (1 read).
+    const unsubBlocks = isAdminNow
+      ? onSnapshot(
+          collection(db, BLOCKS_COLLECTION),
+          (snap) => setBlockedUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+          () => {}
+        )
+      : user?.email
+      ? onSnapshot(
+          doc(db, BLOCKS_COLLECTION, user.email),
+          (snap) => setBlockedUsers(snap.exists() ? [{ id: snap.id, ...snap.data() }] : []),
+          () => {}
+        )
+      : (setBlockedUsers([]), () => {});
+    return () => {
+      clearTimeout(loaderTimer);
+      unsubVehicles();
+      unsubReviews();
+      unsubBlocks();
+    };
+  }, [dataWanted, isAdminNow, user?.email]);
+
+  // Rider requests ("need a ride" posts): open ones for everyone, plus the person's own.
+  useEffect(() => {
+    if (!dataWanted) return;
+    const parts = {};
+    const push = () => {
+      const m = new Map();
+      Object.values(parts).forEach((arr) => arr.forEach((p) => m.set(p.id, p)));
+      setRiderPosts([...m.values()]);
+    };
+    const subs = [];
+    const listen = (key, q) =>
+      subs.push(
+        onSnapshot(
+          q,
+          (snap) => { parts[key] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); push(); },
+          () => { if (user) showError(t("errRiderPostsLoad")); }
+        )
+      );
+    if (isAdminNow) listen("all", collection(db, RIDER_POSTS_COLLECTION));
+    else {
+      listen("open", query(collection(db, RIDER_POSTS_COLLECTION), where("status", "==", "open")));
+      if (user) {
+        listen("mine", query(collection(db, RIDER_POSTS_COLLECTION), where("riderId", "==", user.uid)));
+        listen("offered", query(collection(db, RIDER_POSTS_COLLECTION), where("ownerId", "==", user.uid)));
+      }
+    }
+    return () => subs.forEach((u) => u());
+  }, [dataWanted, user?.uid, isAdminNow]);
+
+  // The person's own rides (all of them, for "My rides" and their bookings).
+  useEffect(() => {
+    if (!dataWanted || !user || isAdminNow) {
+      myVehRef.current = [];
+      mergeVehicles();
+      setMyOwnVehKey("");
+      return;
+    }
+    const unsub = onSnapshot(
+      query(collection(db, VEHICLES_COLLECTION), where("ownerId", "==", user.uid)),
+      (snap) => {
+        myVehRef.current = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        mergeVehicles();
+        setMyOwnVehKey(snap.docs.map((d) => d.id).sort().join(","));
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [dataWanted, user?.uid, isAdminNow]);
+
+  // Bookings: the person's own + bookings on their rides (admin: all).
+  useEffect(() => {
+    if (!dataWanted) return;
+    if (!user) {
+      setRequests([]);
+      setRequestsLoaded(true);
+      return;
+    }
+    const parts = {};
+    const push = () => {
+      const m = new Map();
+      Object.values(parts).forEach((arr) => arr.forEach((r) => m.set(r.id, r)));
+      setRequests([...m.values()]);
+    };
+    const subs = [];
+    const listen = (key, q, main) =>
+      subs.push(
+        onSnapshot(
+          q,
+          { includeMetadataChanges: true },
+          (snap) => {
+            parts[key] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            push();
+            if (main && !snap.metadata.fromCache) setRequestsLoaded(true); // real bookings from the server
+          },
+          () => { if (main) showError(t("errRequestsLoad")); }
+        )
+      );
+    if (isAdminNow) listen("all", collection(db, REQUESTS_COLLECTION), true);
+    else {
+      listen("mine", query(collection(db, REQUESTS_COLLECTION), where("riderId", "==", user.uid)), true);
+      const ids = myOwnVehKey ? myOwnVehKey.split(",") : [];
+      for (let i = 0; i < ids.length; i += 30) {
+        listen("veh" + i, query(collection(db, REQUESTS_COLLECTION), where("vehicleId", "in", ids.slice(i, i + 30))), false);
+      }
+    }
+    return () => subs.forEach((u) => u());
+  }, [dataWanted, user?.uid, isAdminNow, myOwnVehKey]);
+
+  // Chats: only for the person's own bookings (admin: all).
+  const myRequestIdsKey = React.useMemo(
+    () => requests.filter((r) => !String(r.id).startsWith("temp-")).map((r) => r.id).sort().join(","),
+    [requests]
+  );
+  useEffect(() => {
+    if (!dataWanted || !user) {
+      setMessages([]);
+      return;
+    }
+    const parts = {};
+    const push = () => {
+      const m = new Map();
+      Object.values(parts).forEach((arr) => arr.forEach((x) => m.set(x.id, x)));
+      setMessages([...m.values()]);
+    };
+    const subs = [];
+    const listen = (key, q) =>
+      subs.push(
+        onSnapshot(
+          q,
+          (snap) => { parts[key] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); push(); },
+          () => { if (user) showError(t("errMessagesLoad")); }
+        )
+      );
+    if (isAdminNow) listen("all", collection(db, MESSAGES_COLLECTION));
+    else {
+      const ids = myRequestIdsKey ? myRequestIdsKey.split(",") : [];
+      if (!ids.length) setMessages([]);
+      for (let i = 0; i < ids.length; i += 30) {
+        listen("m" + i, query(collection(db, MESSAGES_COLLECTION), where("requestId", "in", ids.slice(i, i + 30))));
+      }
+    }
+    return () => subs.forEach((u) => u());
+  }, [dataWanted, user?.uid, isAdminNow, myRequestIdsKey]);
+
+  // Complaints and app feedback: only the admin panel needs them.
+  useEffect(() => {
+    if (!dataWanted || !isAdminNow) {
+      setComplaints([]);
+      setAppFeedback([]);
+      return;
+    }
     const unsubComplaints = onSnapshot(
       collection(db, COMPLAINTS_COLLECTION),
       (snap) => setComplaints(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => {}
-    );
-    const unsubBlocks = onSnapshot(
-      collection(db, BLOCKS_COLLECTION),
-      (snap) => setBlockedUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {}
     );
     const unsubFeedback = onSnapshot(
@@ -2917,17 +3063,10 @@ function MargshriApp() {
       () => {}
     );
     return () => {
-      clearTimeout(loaderTimer);
-      unsubVehicles();
-      unsubRequests();
-      unsubRiderPosts();
-      unsubMessages();
-      unsubReviews();
       unsubComplaints();
-      unsubBlocks();
       unsubFeedback();
     };
-  }, [user?.uid, dataWanted]);
+  }, [dataWanted, isAdminNow]);
 
   // Only admins are allowed (by security rules) to read the full users list
   useEffect(() => {
